@@ -1,0 +1,255 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated gym owner profile document",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID matching path userId" },
+        "displayName": { "type": "string", "description": "Owner display name" },
+        "email": { "type": "string", "description": "Verified Google account email" },
+        "role": { "type": "string", "enum": ["OWNER"], "description": "Account role" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "GymSettings": {
+      "title": "GymSettings",
+      "description": "Gym branding, reminders, and WhatsApp backend configuration metadata (no secrets stored client-side)",
+      "type": "object",
+      "properties": {
+        "gymName": { "type": "string" },
+        "ownerName": { "type": "string" },
+        "phone": { "type": "string" },
+        "whatsappNumber": { "type": "string" },
+        "address": { "type": "string" },
+        "currency": { "type": "string", "enum": ["INR"] },
+        "logoUri": { "type": "string" },
+        "reminder7Days": { "type": "boolean" },
+        "reminder3Days": { "type": "boolean" },
+        "reminderOnExpiry": { "type": "boolean" },
+        "whatsappTestMode": { "type": "boolean" },
+        "whatsappBackendUrl": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["gymName", "ownerName", "currency", "reminder7Days", "reminder3Days", "reminderOnExpiry", "whatsappTestMode", "createdAt", "updatedAt"]
+    },
+    "MembershipPlan": {
+      "title": "MembershipPlan",
+      "description": "Gym membership plan catalog entry",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "durationDays": { "type": "integer" },
+        "durationLabel": { "type": "string" },
+        "price": { "type": "number" },
+        "description": { "type": "string" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "durationDays", "durationLabel", "price", "active", "createdAt", "updatedAt"]
+    },
+    "Member": {
+      "title": "Member",
+      "description": "Registered gym member record",
+      "type": "object",
+      "properties": {
+        "fullName": { "type": "string" },
+        "phone": { "type": "string" },
+        "email": { "type": "string" },
+        "photoUri": { "type": "string" },
+        "joiningDate": { "type": "integer" },
+        "planId": { "type": "string" },
+        "planName": { "type": "string" },
+        "startDate": { "type": "integer" },
+        "expiryDate": { "type": "integer" },
+        "totalFee": { "type": "number" },
+        "amountPaid": { "type": "number" },
+        "pendingAmount": { "type": "number" },
+        "trainerId": { "type": "string" },
+        "trainerName": { "type": "string" },
+        "workoutPlanId": { "type": "string" },
+        "workoutSchedule": { "type": "string" },
+        "bodyType": { "type": "string" },
+        "emergencyContact": { "type": "string" },
+        "dateOfBirth": { "type": "string" },
+        "notes": { "type": "string" },
+        "qrToken": { "type": "string" },
+        "whatsappConsent": { "type": "boolean" },
+        "whatsappOptOut": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["ACTIVE", "EXPIRING_SOON", "EXPIRED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fullName", "phone", "joiningDate", "planId", "planName", "startDate", "expiryDate", "totalFee", "amountPaid", "pendingAmount", "qrToken", "whatsappConsent", "whatsappOptOut", "status", "createdAt", "updatedAt"]
+    },
+    "Payment": {
+      "title": "Payment",
+      "description": "Recorded fee payment transaction",
+      "type": "object",
+      "properties": {
+        "memberId": { "type": "string" },
+        "memberName": { "type": "string" },
+        "amount": { "type": "number" },
+        "paymentDate": { "type": "integer" },
+        "method": { "type": "string", "enum": ["CASH", "UPI", "BANK_TRANSFER", "OTHER"] },
+        "receiptNumber": { "type": "string" },
+        "notes": { "type": "string" },
+        "balanceAfter": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["memberId", "memberName", "amount", "paymentDate", "method", "receiptNumber", "balanceAfter", "createdAt"]
+    },
+    "AttendanceRecord": {
+      "title": "AttendanceRecord",
+      "description": "Daily check-in / check-out attendance entry validated against member QR token",
+      "type": "object",
+      "properties": {
+        "memberId": { "type": "string" },
+        "memberName": { "type": "string" },
+        "dateKey": { "type": "string" },
+        "checkInMillis": { "type": "integer" },
+        "checkOutMillis": { "type": "integer" },
+        "qrTokenHash": { "type": "string" },
+        "source": { "type": "string", "enum": ["QR_SCAN", "MANUAL"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["memberId", "memberName", "dateKey", "checkInMillis", "qrTokenHash", "source", "createdAt", "updatedAt"]
+    },
+    "Trainer": {
+      "title": "Trainer",
+      "description": "Gym trainer profile",
+      "type": "object",
+      "properties": {
+        "fullName": { "type": "string" },
+        "phone": { "type": "string" },
+        "specialization": { "type": "string" },
+        "availability": { "type": "string" },
+        "schedule": { "type": "string" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fullName", "phone", "active", "createdAt", "updatedAt"]
+    },
+    "WorkoutPlan": {
+      "title": "WorkoutPlan",
+      "description": "Monday to Sunday workout routine assignable to members",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "level": { "type": "string" },
+        "monday": { "type": "string" },
+        "tuesday": { "type": "string" },
+        "wednesday": { "type": "string" },
+        "thursday": { "type": "string" },
+        "friday": { "type": "string" },
+        "saturday": { "type": "string" },
+        "sunday": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "createdAt", "updatedAt"]
+    },
+    "AppNotification": {
+      "title": "AppNotification",
+      "description": "Admin notification center item",
+      "type": "object",
+      "properties": {
+        "type": { "type": "string", "enum": ["EXPIRING", "EXPIRED", "PENDING_PAYMENT", "WHATSAPP_FAILED", "NEW_MEMBER"] },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "relatedMemberId": { "type": "string" },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["type", "title", "message", "read", "createdAt", "updatedAt"]
+    },
+    "WhatsappLog": {
+      "title": "WhatsappLog",
+      "description": "WhatsApp Business Cloud API notification log entry",
+      "type": "object",
+      "properties": {
+        "memberId": { "type": "string" },
+        "memberName": { "type": "string" },
+        "phone": { "type": "string" },
+        "category": { "type": "string" },
+        "templateName": { "type": "string" },
+        "messagePreview": { "type": "string" },
+        "status": { "type": "string", "enum": ["SENT", "SIMULATED", "FAILED", "BLOCKED_NO_CONSENT", "OPTED_OUT", "PENDING_CONFIG"] },
+        "dedupeKey": { "type": "string" },
+        "errorDetail": { "type": "string" },
+        "retryCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["memberId", "memberName", "phone", "category", "templateName", "messagePreview", "status", "dedupeKey", "retryCount", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable admin action audit trail",
+      "type": "object",
+      "properties": {
+        "action": { "type": "string" },
+        "entityType": { "type": "string" },
+        "entityId": { "type": "string" },
+        "summary": { "type": "string" },
+        "actorUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["action", "entityType", "entityId", "summary", "actorUid", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Authenticated gym owner root profile"
+    },
+    "/users/{userId}/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/GymSettings" },
+      "description": "Gym configuration and preferences"
+    },
+    "/users/{userId}/membershipPlans/{planId}": {
+      "schema": { "$ref": "#/entities/MembershipPlan" },
+      "description": "Membership plans catalog"
+    },
+    "/users/{userId}/members/{memberId}": {
+      "schema": { "$ref": "#/entities/Member" },
+      "description": "Gym members registry"
+    },
+    "/users/{userId}/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/Payment" },
+      "description": "INR payment transactions"
+    },
+    "/users/{userId}/attendance/{attendanceId}": {
+      "schema": { "$ref": "#/entities/AttendanceRecord" },
+      "description": "Daily QR check-in/check-out records"
+    },
+    "/users/{userId}/trainers/{trainerId}": {
+      "schema": { "$ref": "#/entities/Trainer" },
+      "description": "Trainers directory"
+    },
+    "/users/{userId}/workoutPlans/{workoutPlanId}": {
+      "schema": { "$ref": "#/entities/WorkoutPlan" },
+      "description": "Weekly workout plans"
+    },
+    "/users/{userId}/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/AppNotification" },
+      "description": "Owner notification center feed"
+    },
+    "/users/{userId}/whatsappLogs/{logId}": {
+      "schema": { "$ref": "#/entities/WhatsappLog" },
+      "description": "WhatsApp Cloud API message logs"
+    },
+    "/users/{userId}/auditLogs/{auditId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable admin audit logs"
+    }
+  }
+}

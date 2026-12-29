@@ -1,0 +1,349 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Default-deny all paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Shared Hardened Primitives ----
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOptString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidPastOrNowTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidNumber(n) {
+      return (n is int || n is float);
+    }
+
+    // ---- Entity Validation Helpers ----
+    function isValidUserProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+             data.role is string && data.role == 'OWNER' &&
+             isOptString(data, 'email', 160) &&
+             isValidPastOrNowTimestamp(data.createdAt) &&
+             isValidPastOrNowTimestamp(data.updatedAt);
+    }
+
+    function isValidSettings(data) {
+      return data.gymName is string && data.gymName.size() >= 1 && data.gymName.size() <= 100 &&
+             data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 100 &&
+             data.currency is string && data.currency == 'INR' &&
+             data.reminder7Days is bool &&
+             data.reminder3Days is bool &&
+             data.reminderOnExpiry is bool &&
+             data.whatsappTestMode is bool &&
+             isOptString(data, 'phone', 32) &&
+             isOptString(data, 'whatsappNumber', 32) &&
+             isOptString(data, 'address', 300) &&
+             isOptString(data, 'logoUri', 500) &&
+             isOptString(data, 'whatsappBackendUrl', 300) &&
+             isValidPastOrNowTimestamp(data.createdAt) &&
+             isValidPastOrNowTimestamp(data.updatedAt);
+    }
+
+    function isValidPlan(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.durationDays is int && data.durationDays >= 1 && data.durationDays <= 3650 &&
+             data.durationLabel is string && data.durationLabel.size() >= 1 && data.durationLabel.size() <= 40 &&
+             isValidNumber(data.price) && data.price >= 0 && data.price <= 10000000 &&
+             data.active is bool &&
+             isOptString(data, 'description', 400) &&
+             isValidPastOrNowTimestamp(data.createdAt) &&
+             isValidPastOrNowTimestamp(data.updatedAt);
+    }
+
+    function isValidMember(data) {
+      return data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120 &&
+             data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 20 &&
+             data.joiningDate is int && data.joiningDate > 0 &&
+             data.planId is string && data.planId.size() >= 1 && data.planId.size() <= 128 &&
+             data.planName is string && data.planName.size() >= 1 && data.planName.size() <= 80 &&
+             data.startDate is int && data.startDate > 0 &&
+             data.expiryDate is int && data.expiryDate >= data.startDate &&
+             isValidNumber(data.totalFee) && data.totalFee >= 0 && data.totalFee <= 10000000 &&
+             isValidNumber(data.amountPaid) && data.amountPaid >= 0 && data.amountPaid <= 10000000 &&
+             isValidNumber(data.pendingAmount) && data.pendingAmount >= 0 && data.pendingAmount <= 10000000 &&
+             data.qrToken is string && data.qrToken.size() >= 8 && data.qrToken.size() <= 128 &&
+             data.whatsappConsent is bool &&
+             data.whatsappOptOut is bool &&
+             data.status is string && data.status in ['ACTIVE', 'EXPIRING_SOON', 'EXPIRED'] &&
+             isOptString(data, 'email', 160) &&
+             isOptString(data, 'photoUri', 500) &&
+             isOptString(data, 'trainerId', 128) &&
+             isOptString(data, 'trainerName', 120) &&
+             isOptString(data, 'workoutPlanId', 128) &&
+             isOptString(data, 'workoutSchedule', 300) &&
+             isOptString(data, 'bodyType', 60) &&
+             isOptString(data, 'emergencyContact', 40) &&
+             isOptString(data, 'dateOfBirth', 20) &&
+             isOptString(data, 'notes', 1000) &&
+             isValidPastOrNowTimestamp(data.createdAt) &&
+             isValidPastOrNowTimestamp(data.updatedAt);
+    }
+
+    function isValidPayment(data) {
+      return data.memberId is string && data.memberId.size() >= 1 && data.memberId.size() <= 128 &&
+             data.memberName is string && data.memberName.size() >= 1 && data.memberName.size() <= 120 &&
+             isValidNumber(data.amount) && data.amount > 0 && data.amount <= 10000000 &&
+             data.paymentDate is int && data.paymentDate > 0 &&
+             data.method is string && data.method in ['CASH', 'UPI', 'BANK_TRANSFER', 'OTHER'] &&
+             data.receiptNumber is string && data.receiptNumber.size() >= 3 && data.receiptNumber.size() <= 60 &&
+             isValidNumber(data.balanceAfter) && data.balanceAfter >= 0 && data.balanceAfter <= 10000000 &&
+             isOptString(data, 'notes', 400) &&
+             isValidPastOrNowTimestamp(data.createdAt);
+    }
+
+    function isValidAttendance(data) {
+      return data.memberId is string && data.memberId.size() >= 1 && data.memberId.size() <= 128 &&
+             data.memberName is string && data.memberName.size() >= 1 && data.memberName.size() <= 120 &&
+             data.dateKey is string && data.dateKey.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+             data.checkInMillis is int && data.checkInMillis > 0 &&
+             (!('checkOutMillis' in data) || (data.checkOutMillis is int && data.checkOutMillis >= data.checkInMillis)) &&
+             data.qrTokenHash is string && data.qrTokenHash.size() >= 8 && data.qrTokenHash.size() <= 128 &&
+             data.source is string && data.source in ['QR_SCAN', 'MANUAL'] &&
+             isValidPastOrNowTimestamp(data.createdAt) &&
+             isValidPastOrNowTimestamp(data.updatedAt);
+    }
+
+    function isValidTrainer(data) {
+      return data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120 &&
+             data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 20 &&
+             data.active is bool &&
+             isOptString(data, 'specialization', 120) &&
+             isOptString(data, 'availability', 160) &&
+             isOptString(data, 'schedule', 300) &&
+             isValidPastOrNowTimestamp(data.createdAt) &&
+             isValidPastOrNowTimestamp(data.updatedAt);
+    }
+
+    function isValidWorkoutPlan(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+             isOptString(data, 'description', 400) &&
+             isOptString(data, 'level', 40) &&
+             isOptString(data, 'monday', 1500) &&
+             isOptString(data, 'tuesday', 1500) &&
+             isOptString(data, 'wednesday', 1500) &&
+             isOptString(data, 'thursday', 1500) &&
+             isOptString(data, 'friday', 1500) &&
+             isOptString(data, 'saturday', 1500) &&
+             isOptString(data, 'sunday', 1500) &&
+             isValidPastOrNowTimestamp(data.createdAt) &&
+             isValidPastOrNowTimestamp(data.updatedAt);
+    }
+
+    function isValidNotification(data) {
+      return data.type is string && data.type in ['EXPIRING', 'EXPIRED', 'PENDING_PAYMENT', 'WHATSAPP_FAILED', 'NEW_MEMBER'] &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.message is string && data.message.size() >= 1 && data.message.size() <= 500 &&
+             data.read is bool &&
+             isOptString(data, 'relatedMemberId', 128) &&
+             isValidPastOrNowTimestamp(data.createdAt) &&
+             isValidPastOrNowTimestamp(data.updatedAt);
+    }
+
+    function isValidWhatsappLog(data) {
+      return data.memberId is string && data.memberId.size() >= 1 && data.memberId.size() <= 128 &&
+             data.memberName is string && data.memberName.size() >= 1 && data.memberName.size() <= 120 &&
+             data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 20 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+             data.templateName is string && data.templateName.size() >= 1 && data.templateName.size() <= 80 &&
+             data.messagePreview is string && data.messagePreview.size() >= 1 && data.messagePreview.size() <= 1000 &&
+             data.status is string && data.status in ['SENT', 'SIMULATED', 'FAILED', 'BLOCKED_NO_CONSENT', 'OPTED_OUT', 'PENDING_CONFIG'] &&
+             data.dedupeKey is string && data.dedupeKey.size() >= 3 && data.dedupeKey.size() <= 180 &&
+             data.retryCount is int && data.retryCount >= 0 && data.retryCount <= 20 &&
+             isOptString(data, 'errorDetail', 500) &&
+             isValidPastOrNowTimestamp(data.createdAt) &&
+             isValidPastOrNowTimestamp(data.updatedAt);
+    }
+
+    function isValidAuditLog(data, userId) {
+      return data.action is string && data.action.size() >= 1 && data.action.size() <= 60 &&
+             data.entityType is string && data.entityType.size() >= 1 && data.entityType.size() <= 60 &&
+             data.entityId is string && data.entityId.size() >= 1 && data.entityId.size() <= 128 &&
+             data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 400 &&
+             data.actorUid is string && data.actorUid == userId &&
+             isValidPastOrNowTimestamp(data.createdAt);
+    }
+
+    // ---- Scoped User Workspace Rules ----
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow create: if isOwner(userId) && isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'role', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'role', 'createdAt', 'updatedAt']);
+      allow update: if isOwner(userId) && isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().role == existing().role &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'updatedAt']);
+      allow delete: if false;
+
+      match /settings/{settingId} {
+        allow get: if isOwner(userId) && isValidId(settingId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(settingId) &&
+                         isValidSettings(incoming()) &&
+                         incoming().keys().hasAll(['gymName', 'ownerName', 'currency', 'reminder7Days', 'reminder3Days', 'reminderOnExpiry', 'whatsappTestMode', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['gymName', 'ownerName', 'phone', 'whatsappNumber', 'address', 'currency', 'logoUri', 'reminder7Days', 'reminder3Days', 'reminderOnExpiry', 'whatsappTestMode', 'whatsappBackendUrl', 'createdAt', 'updatedAt']);
+        allow update: if isOwner(userId) && isValidId(settingId) &&
+                         isValidSettings(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['gymName', 'ownerName', 'phone', 'whatsappNumber', 'address', 'currency', 'logoUri', 'reminder7Days', 'reminder3Days', 'reminderOnExpiry', 'whatsappTestMode', 'whatsappBackendUrl', 'updatedAt']);
+        allow delete: if false;
+      }
+
+      match /membershipPlans/{planId} {
+        allow get: if isOwner(userId) && isValidId(planId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(planId) &&
+                         isValidPlan(incoming()) &&
+                         incoming().keys().hasAll(['name', 'durationDays', 'durationLabel', 'price', 'active', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['name', 'durationDays', 'durationLabel', 'price', 'description', 'active', 'createdAt', 'updatedAt']);
+        allow update: if isOwner(userId) && isValidId(planId) &&
+                         isValidPlan(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'durationDays', 'durationLabel', 'price', 'description', 'active', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(planId);
+      }
+
+      match /members/{memberId} {
+        allow get: if isOwner(userId) && isValidId(memberId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(memberId) &&
+                         isValidMember(incoming()) &&
+                         incoming().keys().hasAll(['fullName', 'phone', 'joiningDate', 'planId', 'planName', 'startDate', 'expiryDate', 'totalFee', 'amountPaid', 'pendingAmount', 'qrToken', 'whatsappConsent', 'whatsappOptOut', 'status', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['fullName', 'phone', 'email', 'photoUri', 'joiningDate', 'planId', 'planName', 'startDate', 'expiryDate', 'totalFee', 'amountPaid', 'pendingAmount', 'trainerId', 'trainerName', 'workoutPlanId', 'workoutSchedule', 'bodyType', 'emergencyContact', 'dateOfBirth', 'notes', 'qrToken', 'whatsappConsent', 'whatsappOptOut', 'status', 'createdAt', 'updatedAt']);
+        allow update: if isOwner(userId) && isValidId(memberId) &&
+                         isValidMember(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().qrToken == existing().qrToken &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'phone', 'email', 'photoUri', 'joiningDate', 'planId', 'planName', 'startDate', 'expiryDate', 'totalFee', 'amountPaid', 'pendingAmount', 'trainerId', 'trainerName', 'workoutPlanId', 'workoutSchedule', 'bodyType', 'emergencyContact', 'dateOfBirth', 'notes', 'whatsappConsent', 'whatsappOptOut', 'status', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(memberId);
+      }
+
+      match /payments/{paymentId} {
+        allow get: if isOwner(userId) && isValidId(paymentId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(paymentId) &&
+                         isValidPayment(incoming()) &&
+                         incoming().keys().hasAll(['memberId', 'memberName', 'amount', 'paymentDate', 'method', 'receiptNumber', 'balanceAfter', 'createdAt']) &&
+                         incoming().keys().hasOnly(['memberId', 'memberName', 'amount', 'paymentDate', 'method', 'receiptNumber', 'notes', 'balanceAfter', 'createdAt']);
+        allow update: if false; // Financial ledger records are immutable
+        allow delete: if isOwner(userId) && isValidId(paymentId);
+      }
+
+      match /attendance/{attendanceId} {
+        allow get: if isOwner(userId) && isValidId(attendanceId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(attendanceId) &&
+                         isValidAttendance(incoming()) &&
+                         incoming().keys().hasAll(['memberId', 'memberName', 'dateKey', 'checkInMillis', 'qrTokenHash', 'source', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['memberId', 'memberName', 'dateKey', 'checkInMillis', 'checkOutMillis', 'qrTokenHash', 'source', 'createdAt', 'updatedAt']);
+        allow update: if isOwner(userId) && isValidId(attendanceId) &&
+                         isValidAttendance(incoming()) &&
+                         incoming().memberId == existing().memberId &&
+                         incoming().dateKey == existing().dateKey &&
+                         incoming().checkInMillis == existing().checkInMillis &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['checkOutMillis', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(attendanceId);
+      }
+
+      match /trainers/{trainerId} {
+        allow get: if isOwner(userId) && isValidId(trainerId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(trainerId) &&
+                         isValidTrainer(incoming()) &&
+                         incoming().keys().hasAll(['fullName', 'phone', 'active', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['fullName', 'phone', 'specialization', 'availability', 'schedule', 'active', 'createdAt', 'updatedAt']);
+        allow update: if isOwner(userId) && isValidId(trainerId) &&
+                         isValidTrainer(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'phone', 'specialization', 'availability', 'schedule', 'active', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(trainerId);
+      }
+
+      match /workoutPlans/{workoutPlanId} {
+        allow get: if isOwner(userId) && isValidId(workoutPlanId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(workoutPlanId) &&
+                         isValidWorkoutPlan(incoming()) &&
+                         incoming().keys().hasAll(['name', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['name', 'description', 'level', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday', 'createdAt', 'updatedAt']);
+        allow update: if isOwner(userId) && isValidId(workoutPlanId) &&
+                         isValidWorkoutPlan(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'level', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(workoutPlanId);
+      }
+
+      match /notifications/{notificationId} {
+        allow get: if isOwner(userId) && isValidId(notificationId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(notificationId) &&
+                         isValidNotification(incoming()) &&
+                         incoming().keys().hasAll(['type', 'title', 'message', 'read', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['type', 'title', 'message', 'relatedMemberId', 'read', 'createdAt', 'updatedAt']);
+        allow update: if isOwner(userId) && isValidId(notificationId) &&
+                         isValidNotification(incoming()) &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['read', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(notificationId);
+      }
+
+      match /whatsappLogs/{logId} {
+        allow get: if isOwner(userId) && isValidId(logId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(logId) &&
+                         isValidWhatsappLog(incoming()) &&
+                         incoming().keys().hasAll(['memberId', 'memberName', 'phone', 'category', 'templateName', 'messagePreview', 'status', 'dedupeKey', 'retryCount', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['memberId', 'memberName', 'phone', 'category', 'templateName', 'messagePreview', 'status', 'dedupeKey', 'errorDetail', 'retryCount', 'createdAt', 'updatedAt']);
+        allow update: if isOwner(userId) && isValidId(logId) &&
+                         isValidWhatsappLog(incoming()) &&
+                         incoming().dedupeKey == existing().dedupeKey &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'errorDetail', 'retryCount', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(logId);
+      }
+
+      match /auditLogs/{auditId} {
+        allow get: if isOwner(userId) && isValidId(auditId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(auditId) &&
+                         isValidAuditLog(incoming(), userId) &&
+                         incoming().keys().hasAll(['action', 'entityType', 'entityId', 'summary', 'actorUid', 'createdAt']) &&
+                         incoming().keys().hasOnly(['action', 'entityType', 'entityId', 'summary', 'actorUid', 'createdAt']);
+        allow update, delete: if false; // Audit logs are strictly append-only
+      }
+    }
+  }
+}

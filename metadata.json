@@ -1,0 +1,6 @@
+{
+  "name": "GYM PRO",
+  "description": "Gym management system for golds.ymg with member tracking, plans, INR payments, QR attendance, trainers, workouts, reports, and WhatsApp Cloud API integration.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
