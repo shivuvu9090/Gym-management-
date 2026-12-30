@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>GymChief — Smart Gym Management</title>
+  <meta name="description" content="Manage gym members, fees, dues, expenses and 1-tap WhatsApp reminders on iPhone, Android and desktop." />
+  <meta name="theme-color" content="#0E1008" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="GymChief" />
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand-row">
+        <img src="./icon-192.png" alt="GymChief logo" class="brand-logo" />
+        <div style="min-width:0">
+          <div class="topbar-title" id="topbarTitle">Sindagi Gym</div>
+          <span class="topbar-sub" id="topbarSub">GymChief Web · iPhone &amp; Android</span>
+        </div>
+      </div>
+      <div class="topbar-actions" id="topbarActions"></div>
+    </header>
+
+    <main class="main-content" id="mainContent"></main>
+
+    <button class="fab" id="fabBtn" type="button" aria-label="Add member">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      <span>Add member</span>
+    </button>
+
+    <nav class="bottom-nav" aria-label="Main navigation">
+      <button class="nav-item active" data-tab="home" type="button">
+        <span class="nav-pill">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1v-9.5z"/></svg>
+        </span>
+        <span>Home</span>
+      </button>
+      <button class="nav-item" data-tab="members" type="button">
+        <span class="nav-pill">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 19c.7-3.4 3.2-5 6.5-5s5.8 1.6 6.5 5"/><circle cx="17" cy="9" r="2.5"/><path d="M17.5 14c2.1.2 3.5 1.4 4 4"/></svg>
+        </span>
+        <span>Members</span>
+      </button>
+      <button class="nav-item" data-tab="money" type="button">
+        <span class="nav-pill">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="6" width="18" height="12" rx="2.5"/><circle cx="12" cy="12" r="2.5"/></svg>
+        </span>
+        <span>Money</span>
+      </button>
+      <button class="nav-item" data-tab="more" type="button">
+        <span class="nav-pill">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </span>
+        <span>More</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Reusable Bottom Sheet Modal -->
+  <div class="modal-backdrop hidden" id="modalBackdrop" role="dialog" aria-modal="true">
+    <div class="sheet" id="modalSheet">
+      <div class="sheet-handle"></div>
+      <div id="modalBody"></div>
+    </div>
+  </div>
+
+  <!-- Owner PIN Lock Overlay -->
+  <div class="lock-screen hidden" id="lockScreen">
+    <img src="./icon-192.png" alt="GymChief" style="width:68px;height:68px;border-radius:18px;margin-bottom:14px;border:1px solid var(--border)" />
+    <h2 style="margin:0 0 6px">GymChief Locked</h2>
+    <p class="c-muted" style="margin:0 0 18px;font-size:13px">Enter your 4-digit owner PIN to unlock</p>
+    <input type="password" inputmode="numeric" maxlength="4" id="pinUnlockInput" class="input" placeholder="••••" style="max-width:180px;text-align:center;font-size:22px;letter-spacing:10px" />
+    <button class="btn-primary mt-12" style="width:180px" id="pinUnlockBtn" type="button">Unlock</button>
+    <p id="pinError" class="c-expired" style="font-size:12px;margin-top:8px;min-height:16px"></p>
+  </div>
+
+  <div class="toast hidden" id="toast"></div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
