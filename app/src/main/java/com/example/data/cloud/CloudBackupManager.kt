@@ -38,16 +38,19 @@ tailrec fun Context?.findActivity(): Activity? = when (this) {
 
 class CloudBackupManager(private val context: Context) {
 
-    private val auth = Firebase.auth
-    private val db: FirebaseFirestore by lazy {
-        FirebaseFirestore.getInstance(context.applicationContext.getString(R.string.firestore_database_id))
-    }
+    private val auth: com.google.firebase.auth.FirebaseAuth?
+        get() = runCatching { Firebase.auth }.getOrNull()
 
-    fun currentUserEmail(): String? = auth.currentUser?.email
-    fun currentUserId(): String? = auth.currentUser?.uid
+    private val db: FirebaseFirestore?
+        get() = runCatching {
+            FirebaseFirestore.getInstance(context.applicationContext.getString(R.string.firestore_database_id))
+        }.getOrNull()
+
+    fun currentUserEmail(): String? = auth?.currentUser?.email
+    fun currentUserId(): String? = auth?.currentUser?.uid
 
     private fun requireUserId(): String {
-        val uid = auth.currentUser?.uid
+        val uid = auth?.currentUser?.uid
         if (uid.isNullOrBlank()) {
             throw IllegalStateException("Please sign in with Google before using cloud backup.")
         }
@@ -71,6 +74,14 @@ class CloudBackupManager(private val context: Context) {
             onError("Google Sign-In configuration missing")
             return
         }
+        if (clientId.isBlank()) {
+            onError("Cloud backup requires google-services.json in the app module.")
+            return
+        }
+        val activeAuth = auth ?: run {
+            onError("Firebase is not configured in this build. Use local JSON backup or add google-services.json.")
+            return
+        }
         val credentialManager = CredentialManager.create(activityContext)
         val option = GetSignInWithGoogleOption.Builder(serverClientId = clientId).build()
         val request = GetCredentialRequest.Builder().addCredentialOption(option).build()
@@ -79,8 +90,8 @@ class CloudBackupManager(private val context: Context) {
                 val cred = credentialManager.getCredential(activity, request).credential
                 if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
                     val token = GoogleIdTokenCredential.createFrom(cred.data).idToken
-                    auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
-                    onSuccess(auth.currentUser?.email ?: "Signed in")
+                    activeAuth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
+                    onSuccess(activeAuth.currentUser?.email ?: "Signed in")
                 } else {
                     onError("Unexpected credential type")
                 }
@@ -97,8 +108,9 @@ class CloudBackupManager(private val context: Context) {
     }
 
     fun attemptSilentSignIn(scope: CoroutineScope, onSuccess: (String) -> Unit) {
-        if (auth.currentUser != null) {
-            onSuccess(auth.currentUser?.email ?: "Signed in")
+        val activeAuth = auth ?: return
+        if (activeAuth.currentUser != null) {
+            onSuccess(activeAuth.currentUser?.email ?: "Signed in")
             return
         }
         val activity = context.findActivity() ?: return
@@ -107,6 +119,7 @@ class CloudBackupManager(private val context: Context) {
         } catch (_: Exception) {
             return
         }
+        if (clientId.isBlank()) return
         val cm = CredentialManager.create(context)
         val opt = GetGoogleIdOption.Builder()
             .setFilterByAuthorizedAccounts(true)
@@ -119,8 +132,8 @@ class CloudBackupManager(private val context: Context) {
                 val cred = cm.getCredential(activity, req).credential
                 if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
                     val token = GoogleIdTokenCredential.createFrom(cred.data).idToken
-                    auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
-                    onSuccess(auth.currentUser?.email ?: "Signed in")
+                    activeAuth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
+                    onSuccess(activeAuth.currentUser?.email ?: "Signed in")
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -139,7 +152,7 @@ class CloudBackupManager(private val context: Context) {
                 } catch (e: Exception) {
                     Log.w("Auth", "Failed to clear credential state: ${e.message}")
                 } finally {
-                    auth.signOut()
+                    auth?.signOut()
                     onDone()
                 }
             }
@@ -154,13 +167,14 @@ class CloudBackupManager(private val context: Context) {
         var path = "users/unauthenticated"
         return try {
             val uid = requireUserId()
-            val userRef = db.collection("users").document(uid)
+            val firestore = db ?: return Result.failure(IllegalStateException("Firebase is not configured in this build."))
+            val userRef = firestore.collection("users").document(uid)
             path = userRef.path
 
             val profileDoc = mapOf(
                 "userId" to uid,
                 "displayName" to profile.ownerName.ifBlank { profile.gymName }.take(120),
-                "email" to (auth.currentUser?.email ?: profile.email).take(160),
+                "email" to (auth?.currentUser?.email ?: profile.email).take(160),
                 "role" to "OWNER",
                 "createdAt" to FieldValue.serverTimestamp(),
                 "updatedAt" to FieldValue.serverTimestamp()
@@ -252,7 +266,8 @@ class CloudBackupManager(private val context: Context) {
         var path = "users/unauthenticated/members"
         return try {
             val uid = requireUserId()
-            val ref = db.collection("users").document(uid).collection("members")
+            val firestore = db ?: return Result.failure(IllegalStateException("Firebase is not configured in this build."))
+            val ref = firestore.collection("users").document(uid).collection("members")
             path = ref.path
             val snap = ref.get().await()
             val list = snap.documents.mapNotNull { doc ->

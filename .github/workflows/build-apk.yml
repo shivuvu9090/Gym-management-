@@ -1,4 +1,4 @@
-name: Build GYM PRO APK
+name: Build GymChief APK
 
 on:
   push:
@@ -141,6 +141,6 @@ jobs:
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v6
         with:
-          name: GYM-PRO-debug-apk
+          name: GymChief-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
