@@ -86,19 +86,19 @@ import java.util.concurrent.Executors
 fun AttendanceScreen(
     members: List<Member>,
     attendance: List<AttendanceRecord>,
+    kioskMode: Boolean = false,
     onProcessAttendance: (String, AttendanceSource, (Boolean, String) -> Unit) -> Unit
 ) {
     val context = LocalContext.current
     var selectedTab by remember { mutableIntStateOf(0) }
     var search by remember { mutableStateOf("") }
-    var scannerActive by remember { mutableStateOf(false) }
-    var lastResult by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
-
     var hasCameraPerm by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
         )
     }
+    var scannerActive by remember(kioskMode, hasCameraPerm) { mutableStateOf(kioskMode && hasCameraPerm) }
+    var lastResult by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
 
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         hasCameraPerm = granted
@@ -121,6 +121,14 @@ fun AttendanceScreen(
     }
     val monthlyCount = remember(attendance, monthKey) {
         attendance.count { it.dateKey.startsWith(monthKey) }
+    }
+    val todayByMemberId = remember(attendance, todayKey) {
+        attendance.filter { it.dateKey == todayKey }.associateBy { it.memberId }
+    }
+    val matchMembers = remember(members, search) {
+        members.filter {
+            search.isBlank() || it.fullName.contains(search, ignoreCase = true) || it.phone.contains(search)
+        }
     }
 
     Column(modifier = Modifier.fillMaxSize().background(CharcoalBase)) {
@@ -145,8 +153,8 @@ fun AttendanceScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column {
-                                    Text("QR Check-In / Check-Out", style = MaterialTheme.typography.titleLarge)
-                                    Text("Validated against Firestore tokens", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                                    Text(if (kioskMode) "Fast QR Attendance Kiosk" else "QR Check-In / Check-Out", style = MaterialTheme.typography.titleLarge)
+                                    Text("Instant offline check-in · Duplicate protected", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
                                 }
                                 StatusPill(
                                     "$monthlyCount / mo",
@@ -234,9 +242,6 @@ fun AttendanceScreen(
                         )
                     }
 
-                    val matchMembers = members.filter {
-                        search.isBlank() || it.fullName.contains(search, ignoreCase = true) || it.phone.contains(search)
-                    }
                     if (matchMembers.isEmpty()) {
                         item {
                             EmptyStateCard(
@@ -247,7 +252,7 @@ fun AttendanceScreen(
                         }
                     } else {
                         items(matchMembers, key = { it.id }) { m ->
-                            val todayRec = attendance.firstOrNull { it.memberId == m.id && it.dateKey == todayKey }
+                            val todayRec = todayByMemberId[m.id]
                             GymCard(modifier = Modifier.fillMaxWidth()) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),

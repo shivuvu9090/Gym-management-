@@ -84,9 +84,9 @@ fun GymCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val border = if (highlighted) {
-        BorderStroke(1.dp, TealPrimary.copy(alpha = 0.55f))
+        BorderStroke(1.5.dp, TealPrimary.copy(alpha = 0.65f))
     } else {
-        BorderStroke(1.dp, CharcoalBorder.copy(alpha = 0.7f))
+        BorderStroke(1.dp, CharcoalBorder.copy(alpha = 0.9f))
     }
     val shape = RoundedCornerShape(16.dp)
     if (onClick != null) {
@@ -96,7 +96,7 @@ fun GymCard(
             shape = shape,
             color = CharcoalCard,
             border = border,
-            tonalElevation = 2.dp
+            shadowElevation = 2.dp
         ) {
             Column(modifier = Modifier.padding(16.dp), content = content)
         }
@@ -106,7 +106,7 @@ fun GymCard(
             shape = shape,
             color = CharcoalCard,
             border = border,
-            tonalElevation = 2.dp
+            shadowElevation = 2.dp
         ) {
             Column(modifier = Modifier.padding(16.dp), content = content)
         }
@@ -139,18 +139,22 @@ fun KpiCard(
             )
             Box(
                 modifier = Modifier
-                    .size(34.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(accent.copy(alpha = 0.14f)),
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(11.dp))
+                    .background(accent.copy(alpha = 0.13f))
+                    .border(0.75.dp, accent.copy(alpha = 0.25f), RoundedCornerShape(11.dp)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(icon, contentDescription = title, tint = accent, modifier = Modifier.size(18.dp))
+                Icon(icon, contentDescription = title, tint = accent, modifier = Modifier.size(19.dp))
             }
         }
         Spacer(Modifier.height(10.dp))
         Text(
             text = value,
-            style = MaterialTheme.typography.headlineMedium.copy(fontFamily = JetBrainsMonoFontFamily),
+            style = MaterialTheme.typography.headlineMedium.copy(
+                fontFamily = JetBrainsMonoFontFamily,
+                fontWeight = FontWeight.Bold
+            ),
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -340,7 +344,7 @@ fun RevenueBarChart(points: List<ChartPoint>, modifier: Modifier = Modifier) {
                     val left = idx * slotWidth + (slotWidth - barWidth) / 2f
                     val top = size.height - bottomPadding - h
                     drawRoundRect(
-                        brush = Brush.verticalGradient(listOf(TealBright, TealPrimary)),
+                        brush = Brush.verticalGradient(listOf(Color(0xFF0EA5E9), TealPrimary)),
                         topLeft = Offset(left, top),
                         size = Size(barWidth, h),
                         cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx())
@@ -401,15 +405,16 @@ fun GrowthLineChart(points: List<ChartPoint>, modifier: Modifier = Modifier) {
                 }
                 drawPath(
                     path = fillPath,
-                    brush = Brush.verticalGradient(listOf(TealPrimary.copy(alpha = 0.30f), Color.Transparent))
+                    brush = Brush.verticalGradient(listOf(StatusSuccess.copy(alpha = 0.28f), Color.Transparent))
                 )
                 drawPath(
                     path = linePath,
-                    color = TealPrimary,
-                    style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                    color = StatusSuccess,
+                    style = Stroke(width = 2.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
                 )
                 coords.forEach { o ->
-                    drawCircle(color = TealBright, radius = 4.dp.toPx(), center = o)
+                    drawCircle(color = Color.White, radius = 5.dp.toPx(), center = o)
+                    drawCircle(color = StatusSuccess, radius = 3.5.dp.toPx(), center = o)
                 }
             }
         }
@@ -472,9 +477,10 @@ fun QrCodeImage(content: String, size: Dp = 200.dp) {
     val bitmap = remember(content) { QrUtils.generateQrBitmap(content, 512) }
     Box(
         modifier = Modifier
-            .size(size + 20.dp)
+            .size(size + 22.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(Color.White)
+            .border(1.5.dp, CharcoalBorder, RoundedCornerShape(16.dp))
             .padding(10.dp),
         contentAlignment = Alignment.Center
     ) {

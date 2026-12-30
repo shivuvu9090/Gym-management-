@@ -76,9 +76,10 @@ fun TrainersWorkoutsScreen(
     onDeleteTrainer: (String) -> Unit,
     onSaveWorkout: (WorkoutPlan, () -> Unit) -> Unit,
     onDeleteWorkout: (String) -> Unit,
-    onAssignWorkout: (String, WorkoutPlan) -> Unit
+    onAssignWorkout: (String, WorkoutPlan) -> Unit,
+    isTrainerMode: Boolean = false
 ) {
-    var tab by remember(initialTab) { mutableIntStateOf(initialTab) }
+    var tab by remember(initialTab, isTrainerMode) { mutableIntStateOf(if (isTrainerMode) 1 else initialTab) }
     var editingTrainer by remember { mutableStateOf<Trainer?>(null) }
     var showTrainerDlg by remember { mutableStateOf(false) }
     var deletingTrainer by remember { mutableStateOf<Trainer?>(null) }
@@ -107,9 +108,11 @@ fun TrainersWorkoutsScreen(
         }
     ) { inner ->
         Column(modifier = Modifier.fillMaxSize().padding(inner).background(CharcoalBase)) {
-            TabRow(selectedTabIndex = tab, containerColor = CharcoalBase) {
-                Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Trainers (${trainers.size})") })
-                Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Workouts (${workouts.size})") })
+            if (!isTrainerMode) {
+                TabRow(selectedTabIndex = tab, containerColor = CharcoalBase) {
+                    Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Trainers (${trainers.size})") })
+                    Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Workouts (${workouts.size})") })
+                }
             }
 
             if (tab == 0) {

@@ -93,7 +93,7 @@ fun PlansScreen(
                 EmptyStateCard(
                     icon = Icons.Outlined.CardMembership,
                     title = "No Membership Plans",
-                    description = "Create Monthly, 3 Months, 6 Months, 12 Months, or custom duration plans for golds.ymg.",
+                    description = "Create Monthly, 3 Months, 6 Months, 12 Months, or custom duration plans for Golds Gym Sindagi.",
                     actionLabel = "Create Custom Plan",
                     onAction = { editing = null; showDialog = true }
                 )

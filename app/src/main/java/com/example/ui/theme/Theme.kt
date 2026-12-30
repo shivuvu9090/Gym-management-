@@ -4,14 +4,15 @@ import android.app.Activity
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 
-private val GymProDarkColorScheme = darkColorScheme(
+private val GymProLightColorScheme = lightColorScheme(
     primary = TealPrimary,
     onPrimary = OnTealDark,
     primaryContainer = TealContainer,
@@ -28,17 +29,17 @@ private val GymProDarkColorScheme = darkColorScheme(
     onBackground = TextPrimary,
     surface = CharcoalSurface,
     onSurface = TextPrimary,
-    surfaceVariant = CharcoalCard,
+    surfaceVariant = CharcoalElevated,
     onSurfaceVariant = TextSecondary,
-    surfaceContainerLowest = CharcoalVoid,
-    surfaceContainerLow = CharcoalSurface,
-    surfaceContainer = CharcoalCard,
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFF8FBFF),
+    surfaceContainer = CharcoalSurface,
     surfaceContainerHigh = CharcoalElevated,
     surfaceContainerHighest = CharcoalBorder,
     outline = CharcoalBorder,
     outlineVariant = CharcoalDivider,
     error = StatusError,
-    onError = TextPrimary,
+    onError = Color(0xFFFFFFFF),
     errorContainer = StatusErrorContainer,
     onErrorContainer = StatusError
 )
@@ -58,15 +59,15 @@ fun GymProTheme(content: @Composable () -> Unit) {
             val window = (view.context as? Activity)?.window
             if (window != null) {
                 WindowCompat.getInsetsController(window, view).apply {
-                    isAppearanceLightStatusBars = false
-                    isAppearanceLightNavigationBars = false
+                    isAppearanceLightStatusBars = true
+                    isAppearanceLightNavigationBars = true
                 }
             }
         }
     }
 
     MaterialTheme(
-        colorScheme = GymProDarkColorScheme,
+        colorScheme = GymProLightColorScheme,
         typography = GymTypography,
         shapes = GymShapes,
         content = content

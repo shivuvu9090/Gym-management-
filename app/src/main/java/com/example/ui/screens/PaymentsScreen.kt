@@ -18,6 +18,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.Message
 import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.Print
 import androidx.compose.material.icons.outlined.ReceiptLong
@@ -67,6 +68,7 @@ import com.example.ui.theme.TextSecondary
 import com.example.ui.theme.TextTertiary
 import com.example.util.ExportUtils
 import com.example.util.Formatters
+import com.example.util.WhatsappClient
 import java.util.Calendar
 
 enum class PaymentPeriod(val label: String) {
@@ -318,6 +320,41 @@ fun PaymentsScreen(
                     Text("Balance After: ${Formatters.formatInr(p.balanceAfter)}")
                     if (p.notes.isNotBlank()) Text("Notes: ${p.notes}")
                     Spacer(Modifier.height(10.dp))
+                    Button(
+                        onClick = {
+                            val file = ExportUtils.createReceiptPdf(context, settings, p, member)
+                            val upiLink = if (p.balanceAfter > 0.0) {
+                                WhatsappClient.buildUpiPayLink(
+                                    upiId = settings.upiId,
+                                    payeeName = settings.upiPayeeName.ifBlank { settings.gymName },
+                                    amount = p.balanceAfter,
+                                    note = "${settings.gymName} - ${p.memberName} (${p.receiptNumber})"
+                                )
+                            } else ""
+                            val caption = buildString {
+                                append("Receipt from ${settings.gymName}\n")
+                                append("Member: ${p.memberName}\n")
+                                append("Receipt: ${p.receiptNumber}\n")
+                                append("Paid: ${Formatters.formatInr(p.amount)} (${p.method.replace("_", " ")})\n")
+                                append("Balance Due: ${Formatters.formatInr(p.balanceAfter)}")
+                                if (upiLink.isNotBlank()) {
+                                    append("\n\nPay Balance via UPI (${settings.upiId.trim()}):\n$upiLink")
+                                }
+                            }
+                            WhatsappClient.sharePdfOnWhatsApp(context, file, member?.phone ?: "", caption)
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = StatusSuccess, contentColor = OnTealDark),
+                        modifier = Modifier.fillMaxWidth().testTag("share_receipt_whatsapp_btn")
+                    ) {
+                        Icon(Icons.Outlined.Message, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            if (p.balanceAfter > 0.0 && settings.upiId.isNotBlank()) "WhatsApp Receipt + Pay Link"
+                            else "Send Receipt on WhatsApp",
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(
                             onClick = {

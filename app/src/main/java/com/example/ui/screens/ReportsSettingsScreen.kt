@@ -92,6 +92,7 @@ fun ReportsSettingsScreen(
     onRestoreBackupJson: (String) -> Unit,
     onVerifyPin: suspend (String) -> Boolean,
     onChangePin: suspend (String) -> Result<Unit>,
+    onChangeTrainerPin: suspend (String) -> Result<Unit>,
     onLockApp: () -> Unit,
     onMessage: (String) -> Unit
 ) {
@@ -120,6 +121,7 @@ fun ReportsSettingsScreen(
                 onSaveSettings = onSaveSettings,
                 onVerifyPin = onVerifyPin,
                 onChangePin = onChangePin,
+                onChangeTrainerPin = onChangeTrainerPin,
                 onLockApp = onLockApp,
                 onMessage = onMessage
             )
@@ -301,17 +303,21 @@ private fun SettingsTab(
     onSaveSettings: (GymSettings) -> Unit,
     onVerifyPin: suspend (String) -> Boolean,
     onChangePin: suspend (String) -> Result<Unit>,
+    onChangeTrainerPin: suspend (String) -> Result<Unit>,
     onLockApp: () -> Unit,
     onMessage: (String) -> Unit
 ) {
     val scope = rememberCoroutineScope()
     var showChangePinDialog by remember { mutableStateOf(false) }
+    var showTrainerPinDialog by remember { mutableStateOf(false) }
     var gymName by remember(settings) { mutableStateOf(settings.gymName) }
     var ownerName by remember(settings) { mutableStateOf(settings.ownerName) }
     var phone by remember(settings) { mutableStateOf(settings.phone) }
     var whatsappNo by remember(settings) { mutableStateOf(settings.whatsappNumber) }
     var address by remember(settings) { mutableStateOf(settings.address) }
     var logoUri by remember(settings) { mutableStateOf(settings.logoUri) }
+    var upiId by remember(settings) { mutableStateOf(settings.upiId) }
+    var upiPayeeName by remember(settings) { mutableStateOf(settings.upiPayeeName) }
     var r7 by remember(settings) { mutableStateOf(settings.reminder7Days) }
     var r3 by remember(settings) { mutableStateOf(settings.reminder3Days) }
     var r0 by remember(settings) { mutableStateOf(settings.reminderOnExpiry) }
@@ -348,6 +354,23 @@ private fun SettingsTab(
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(value = address, onValueChange = { address = it }, label = { Text("Gym Address") }, modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = upiId,
+                    onValueChange = { upiId = it },
+                    label = { Text("UPI ID (for WhatsApp Pay Link)") },
+                    placeholder = { Text("example@ybl or name@upi") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().testTag("settings_upi_id_input")
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = upiPayeeName,
+                    onValueChange = { upiPayeeName = it },
+                    label = { Text("UPI Payee Name") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(8.dp))
                 Text("Currency: Indian Rupees (₹ · INR)", style = MaterialTheme.typography.bodySmall, color = TealBright)
             }
         }
@@ -377,7 +400,7 @@ private fun SettingsTab(
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(Modifier.height(6.dp))
-                Text("Meta API access tokens belong ONLY in backend environment variables.", style = MaterialTheme.typography.bodySmall, color = TextTertiary)
+                Text("Direct WhatsApp + UPI Pay works immediately with no backend. Meta API tokens belong ONLY in backend environment variables.", style = MaterialTheme.typography.bodySmall, color = TextTertiary)
                 Spacer(Modifier.height(12.dp))
                 Button(
                     onClick = {
@@ -385,6 +408,7 @@ private fun SettingsTab(
                             settings.copy(
                                 gymName = gymName, ownerName = ownerName, phone = phone,
                                 whatsappNumber = whatsappNo, address = address, logoUri = logoUri,
+                                upiId = upiId, upiPayeeName = upiPayeeName,
                                 reminder7Days = r7, reminder3Days = r3, reminderOnExpiry = r0,
                                 whatsappTestMode = testMode, whatsappBackendUrl = backendUrl
                             )
@@ -443,15 +467,62 @@ private fun SettingsTab(
                 }
                 Spacer(Modifier.height(8.dp))
                 OutlinedButton(
+                    onClick = { showTrainerPinDialog = true },
+                    modifier = Modifier.fillMaxWidth().testTag("change_trainer_pin_btn")
+                ) {
+                    Icon(Icons.Outlined.Pin, contentDescription = null, tint = StatusWarning, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Set / Change Trainer PIN", color = StatusWarning)
+                }
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(
                     onClick = onLockApp,
                     modifier = Modifier.fillMaxWidth().testTag("lock_app_btn")
                 ) {
                     Icon(Icons.Outlined.Lock, contentDescription = null, tint = StatusError, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Lock App", color = StatusError)
+                    Text("Lock / Switch Role", color = StatusError)
                 }
             }
         }
+
+        item {
+            GymCard(highlighted = true, modifier = Modifier.fillMaxWidth()) {
+                Text("About GYM PRO", style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(4.dp))
+                Text(settings.gymName, style = MaterialTheme.typography.bodyMedium, color = TealBright, fontWeight = FontWeight.SemiBold)
+                Text("App Developer: Shivaraj Biradar", style = MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMonoFontFamily), color = TextSecondary)
+            }
+        }
+    }
+
+    if (showTrainerPinDialog) {
+        SetTrainerPinDialog(
+            onDismiss = { showTrainerPinDialog = false },
+            onSubmit = { ownerPin, newTrainerPin, confirmPin, setError ->
+                scope.launch {
+                    if (!onVerifyPin(ownerPin)) {
+                        setError("Owner PIN is incorrect.")
+                        return@launch
+                    }
+                    if (newTrainerPin.length != 4 || !newTrainerPin.all { it.isDigit() }) {
+                        setError("Trainer PIN must be exactly 4 digits.")
+                        return@launch
+                    }
+                    if (newTrainerPin != confirmPin) {
+                        setError("Trainer PIN and confirmation do not match.")
+                        return@launch
+                    }
+                    onChangeTrainerPin(newTrainerPin).fold(
+                        onSuccess = {
+                            showTrainerPinDialog = false
+                            onMessage("Trainer PIN updated.")
+                        },
+                        onFailure = { setError(it.message ?: "Could not update Trainer PIN.") }
+                    )
+                }
+            }
+        )
     }
 
     if (showChangePinDialog) {
@@ -537,6 +608,69 @@ private fun ChangePinDialog(
                 colors = ButtonDefaults.buttonColors(containerColor = TealPrimary, contentColor = OnTealDark)
             ) {
                 Text("Update PIN")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        }
+    )
+}
+
+@Composable
+private fun SetTrainerPinDialog(
+    onDismiss: () -> Unit,
+    onSubmit: (ownerPin: String, newTrainerPin: String, confirmPin: String, setError: (String) -> Unit) -> Unit
+) {
+    var ownerPin by remember { mutableStateOf("") }
+    var newPin by remember { mutableStateOf("") }
+    var confirmPin by remember { mutableStateOf("") }
+    var errorText by remember { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Set / Change Trainer PIN") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = ownerPin,
+                    onValueChange = { if (it.length <= 4 && it.all(Char::isDigit)) { ownerPin = it; errorText = null } },
+                    label = { Text("Owner PIN (verify)") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = newPin,
+                    onValueChange = { if (it.length <= 4 && it.all(Char::isDigit)) { newPin = it; errorText = null } },
+                    label = { Text("New Trainer 4-digit PIN") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = confirmPin,
+                    onValueChange = { if (it.length <= 4 && it.all(Char::isDigit)) { confirmPin = it; errorText = null } },
+                    label = { Text("Confirm Trainer PIN") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (!errorText.isNullOrBlank()) {
+                    Text(errorText.orEmpty(), style = MaterialTheme.typography.bodySmall, color = StatusError)
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onSubmit(ownerPin, newPin, confirmPin) { errorText = it } },
+                colors = ButtonDefaults.buttonColors(containerColor = TealPrimary, contentColor = OnTealDark)
+            ) {
+                Text("Save Trainer PIN")
             }
         },
         dismissButton = {

@@ -1,5 +1,11 @@
 package com.example.data.model
 
+enum class AppRole(val label: String) {
+    OWNER("Owner"),
+    TRAINER("Trainer"),
+    QR_KIOSK("QR Attendance")
+}
+
 enum class MemberStatus(val label: String) {
     ACTIVE("Active"),
     EXPIRING_SOON("Expiring Soon"),
@@ -62,13 +68,15 @@ enum class WhatsappStatus(val label: String) {
 
 data class GymSettings(
     val id: String = "gym",
-    val gymName: String = "golds.ymg",
+    val gymName: String = "Golds Gym Sindagi",
     val ownerName: String = "Sohail",
     val phone: String = "",
     val whatsappNumber: String = "",
     val address: String = "",
     val currency: String = "INR",
     val logoUri: String = "",
+    val upiId: String = "",
+    val upiPayeeName: String = "Golds Gym Sindagi",
     val reminder7Days: Boolean = true,
     val reminder3Days: Boolean = true,
     val reminderOnExpiry: Boolean = true,

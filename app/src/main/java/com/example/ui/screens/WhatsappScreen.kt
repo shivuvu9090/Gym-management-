@@ -38,6 +38,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.data.model.GymSettings
@@ -81,6 +83,7 @@ fun WhatsappScreen(
     var memberMenu by remember { mutableStateOf(false) }
     var tmplMenu by remember { mutableStateOf(false) }
 
+    val context = LocalContext.current
     val backendConfigured = settings.whatsappBackendUrl.trim().startsWith("https://")
     val liveReady = backendConfigured && !settings.whatsappTestMode
 
@@ -194,6 +197,14 @@ fun WhatsappScreen(
                     }
 
                     selectedMember?.let { m ->
+                        val upiLink = if (m.pendingAmount > 0.0) {
+                            WhatsappClient.buildUpiPayLink(
+                                upiId = settings.upiId,
+                                payeeName = settings.upiPayeeName.ifBlank { settings.gymName },
+                                amount = m.pendingAmount,
+                                note = "${settings.gymName} - ${m.fullName}"
+                            )
+                        } else ""
                         val preview = WhatsappClient.buildPreview(
                             selectedTemplate,
                             settings.gymName,
@@ -202,7 +213,9 @@ fun WhatsappScreen(
                             Formatters.formatDate(m.expiryDate),
                             Formatters.formatInr(m.pendingAmount),
                             Formatters.formatInr(m.amountPaid),
-                            customText
+                            customText,
+                            upiPayLink = upiLink,
+                            upiId = settings.upiId
                         )
                         Spacer(Modifier.height(10.dp))
                         Text("Preview (${selectedTemplate.metaTemplateName}):", style = MaterialTheme.typography.labelSmall, color = TealBright)
@@ -210,15 +223,27 @@ fun WhatsappScreen(
                         Text(preview, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
                         Spacer(Modifier.height(12.dp))
                         Button(
-                            onClick = { onSendMessage(m, selectedTemplate, customText) },
-                            colors = ButtonDefaults.buttonColors(containerColor = TealPrimary, contentColor = OnTealDark),
-                            modifier = Modifier.fillMaxWidth().height(50.dp)
+                            onClick = { WhatsappClient.openDirectWhatsApp(context, m.phone, preview) },
+                            colors = ButtonDefaults.buttonColors(containerColor = StatusSuccess, contentColor = OnTealDark),
+                            modifier = Modifier.fillMaxWidth().height(50.dp).testTag("whatsapp_direct_pay_btn")
                         ) {
                             Icon(Icons.Outlined.Send, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
                             Text(
-                                if (settings.whatsappTestMode) "Log in Safe Test Mode" else "Dispatch via Cloud API",
+                                if (upiLink.isNotBlank()) "Open WhatsApp + Pay Link (Instant)"
+                                else "Open WhatsApp Message (Instant)",
                                 fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedButton(
+                            onClick = { onSendMessage(m, selectedTemplate, customText) },
+                            modifier = Modifier.fillMaxWidth().height(48.dp)
+                        ) {
+                            Icon(Icons.Outlined.Send, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                if (settings.whatsappTestMode) "Log in Safe Test Mode" else "Dispatch via Cloud API"
                             )
                         }
                     }

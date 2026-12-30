@@ -17,11 +17,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.auth.OwnerPinManager
+import com.example.data.local.GymProDatabase
+import com.example.data.model.AppRole
 import com.example.ui.navigation.GymMainApp
 import com.example.ui.screens.AuthScreen
 import com.example.ui.theme.CharcoalBase
 import com.example.ui.theme.GymProTheme
 import com.example.ui.theme.TealPrimary
+import kotlinx.coroutines.flow.map
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -39,11 +42,16 @@ class MainActivity : ComponentActivity() {
 private fun GymProRoot() {
     val context = LocalContext.current
     val pinManager = remember(context) { OwnerPinManager(context.applicationContext) }
-    val hasPin by pinManager.hasPinConfigured.collectAsStateWithLifecycle(initialValue = null)
-    var unlocked by remember { mutableStateOf(false) }
+    val db = remember(context) { GymProDatabase.getInstance(context.applicationContext) }
+    val gymName by remember(db) {
+        db.gymDao().observeSettings().map { it?.gymName?.ifBlank { "Golds Gym Sindagi" } ?: "Golds Gym Sindagi" }
+    }.collectAsStateWithLifecycle(initialValue = "Golds Gym Sindagi")
+    val hasOwnerPin by pinManager.hasPinConfigured.collectAsStateWithLifecycle(initialValue = null)
+    val hasTrainerPin by pinManager.hasTrainerPinConfigured.collectAsStateWithLifecycle(initialValue = false)
+    var activeRole by remember { mutableStateOf<AppRole?>(null) }
 
     when {
-        hasPin == null -> {
+        hasOwnerPin == null -> {
             Box(
                 modifier = Modifier.fillMaxSize().background(CharcoalBase),
                 contentAlignment = Alignment.Center
@@ -51,17 +59,20 @@ private fun GymProRoot() {
                 CircularProgressIndicator(color = TealPrimary)
             }
         }
-        !unlocked -> {
+        activeRole == null -> {
             AuthScreen(
                 pinManager = pinManager,
-                hasPinConfigured = hasPin == true,
-                onUnlockSuccess = { unlocked = true }
+                gymName = gymName,
+                hasOwnerPinConfigured = hasOwnerPin == true,
+                hasTrainerPinConfigured = hasTrainerPin,
+                onUnlockSuccess = { role -> activeRole = role }
             )
         }
         else -> {
             GymMainApp(
+                role = activeRole!!,
                 pinManager = pinManager,
-                onLockApp = { unlocked = false }
+                onLockApp = { activeRole = null }
             )
         }
     }

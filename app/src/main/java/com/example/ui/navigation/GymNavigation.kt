@@ -2,8 +2,8 @@ package com.example.ui.navigation
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -19,14 +19,17 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Assessment
 import androidx.compose.material.icons.outlined.Badge
 import androidx.compose.material.icons.outlined.CardMembership
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Payments
@@ -53,6 +56,7 @@ import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -67,7 +71,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
@@ -77,6 +80,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.data.auth.OwnerPinManager
 import com.example.data.local.GymProDatabase
+import com.example.data.model.AppRole
 import com.example.data.model.GymSettings
 import com.example.data.model.Member
 import com.example.data.repository.GymRepository
@@ -91,11 +95,15 @@ import com.example.ui.screens.ReportsSettingsScreen
 import com.example.ui.screens.TrainersWorkoutsScreen
 import com.example.ui.screens.WhatsappScreen
 import com.example.ui.theme.CharcoalBase
+import com.example.ui.theme.CharcoalDivider
 import com.example.ui.theme.CharcoalSurface
 import com.example.ui.theme.JetBrainsMonoFontFamily
+import com.example.ui.theme.NavyDeep
+import com.example.ui.theme.StatusWarning
 import com.example.ui.theme.TealBright
 import com.example.ui.theme.TealPrimary
 import com.example.ui.theme.TextSecondary
+import com.example.ui.theme.TextTertiary
 import com.example.viewmodel.GymViewModel
 import com.example.viewmodel.UiState
 import kotlinx.coroutines.launch
@@ -118,6 +126,7 @@ enum class GymRoute(val title: String, val icon: ImageVector, val primaryTab: Bo
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GymMainApp(
+    role: AppRole,
     pinManager: OwnerPinManager,
     onLockApp: () -> Unit
 ) {
@@ -159,26 +168,91 @@ fun GymMainApp(
     val whatsappLogs = (whatsappLogsState as? UiState.Success)?.data.orEmpty()
     val auditLogs = (auditLogsState as? UiState.Success)?.data.orEmpty()
 
-    var route by remember { mutableStateOf(GymRoute.DASHBOARD) }
-    var selectedMember by remember { mutableStateOf<Member?>(null) }
-    var openAddMember by remember { mutableStateOf(false) }
-    var openRecordPayment by remember { mutableStateOf(false) }
-
     LaunchedEffect(Unit) {
         vm.events.collect { msg ->
             snackbarHostState.showSnackbar(msg)
         }
     }
 
-    if (route != GymRoute.DASHBOARD && selectedMember == null) {
-        BackHandler { route = GymRoute.DASHBOARD }
+    // Dedicated ultra-fast QR Attendance Kiosk Mode
+    if (role == AppRole.QR_KIOSK) {
+        BackHandler { onLockApp() }
+        Scaffold(
+            containerColor = CharcoalBase,
+            contentWindowInsets = WindowInsets.safeDrawing,
+            snackbarHost = { SnackbarHost(snackbarHostState) },
+            topBar = {
+                TopAppBar(
+                    title = {
+                        Column {
+                            Text("QR Attendance", style = MaterialTheme.typography.titleLarge)
+                            Text(
+                                "${settings.gymName} · Fast Kiosk",
+                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily),
+                                color = TealBright
+                            )
+                        }
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = onLockApp, modifier = Modifier.testTag("kiosk_back_btn")) {
+                            Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back to Role Lock", tint = TealBright)
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = CharcoalSurface)
+                )
+            }
+        ) { inner ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(inner)
+            ) {
+                AttendanceScreen(
+                    members = members,
+                    attendance = attendance,
+                    kioskMode = true,
+                    onProcessAttendance = { code, src, cb -> vm.processAttendance(code, src, cb) }
+                )
+            }
+        }
+        return
+    }
+
+    val isTrainer = role == AppRole.TRAINER
+    val allowedRoutes = remember(isTrainer) {
+        if (isTrainer) {
+            listOf(GymRoute.ATTENDANCE, GymRoute.MEMBERS, GymRoute.WORKOUTS)
+        } else {
+            GymRoute.entries
+        }
+    }
+    val primaryTabs = remember(isTrainer) {
+        if (isTrainer) {
+            listOf(GymRoute.ATTENDANCE, GymRoute.MEMBERS, GymRoute.WORKOUTS)
+        } else {
+            GymRoute.entries.filter { it.primaryTab }
+        }
+    }
+    val homeRoute = if (isTrainer) GymRoute.ATTENDANCE else GymRoute.DASHBOARD
+
+    var route by remember(role) { mutableStateOf(homeRoute) }
+    var selectedMember by remember(role) { mutableStateOf<Member?>(null) }
+    var openAddMember by remember { mutableStateOf(false) }
+    var openRecordPayment by remember { mutableStateOf(false) }
+
+    if (route != homeRoute && selectedMember == null) {
+        BackHandler { route = homeRoute }
     }
 
     val navigate: (GymRoute) -> Unit = { target ->
-        route = target
-        if (target != GymRoute.MEMBERS) selectedMember = null
+        if (target in allowedRoutes) {
+            route = target
+            if (target != GymRoute.MEMBERS) selectedMember = null
+        }
         scope.launch { drawerState.close() }
     }
+
+    val roleAccent = if (isTrainer) StatusWarning else TealPrimary
 
     ModalNavigationDrawer(
         drawerState = drawerState,
@@ -191,7 +265,21 @@ fun GymMainApp(
                         .padding(vertical = 16.dp)
                 ) {
                     Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp)) {
-                        Text("GYM PRO", style = MaterialTheme.typography.headlineMedium, color = TealPrimary)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("GYM PRO", style = MaterialTheme.typography.headlineMedium, color = NavyDeep)
+                            Spacer(Modifier.width(8.dp))
+                            Surface(
+                                color = roleAccent.copy(alpha = 0.14f),
+                                shape = RoundedCornerShape(6.dp)
+                            ) {
+                                Text(
+                                    role.label.uppercase(),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily),
+                                    color = roleAccent,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
                         Text(
                             "${settings.gymName} · ${settings.ownerName}",
                             style = MaterialTheme.typography.labelSmall,
@@ -199,10 +287,10 @@ fun GymMainApp(
                         )
                     }
                     HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp))
-                    GymRoute.entries.forEach { item ->
+                    allowedRoutes.forEach { item ->
                         NavigationDrawerItem(
                             icon = {
-                                if (item == GymRoute.NOTIFICATIONS && metrics.unreadNotifications > 0) {
+                                if (!isTrainer && item == GymRoute.NOTIFICATIONS && metrics.unreadNotifications > 0) {
                                     BadgedBox(badge = { Badge { Text("${metrics.unreadNotifications}") } }) {
                                         Icon(item.icon, contentDescription = null)
                                     }
@@ -216,6 +304,32 @@ fun GymMainApp(
                             modifier = Modifier
                                 .padding(horizontal = 12.dp, vertical = 2.dp)
                                 .testTag("drawer_nav_${item.name.lowercase()}")
+                        )
+                    }
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp))
+                    NavigationDrawerItem(
+                        icon = { Icon(Icons.Outlined.Lock, contentDescription = null, tint = TealBright) },
+                        label = { Text("Lock / Switch Role") },
+                        selected = false,
+                        onClick = {
+                            scope.launch { drawerState.close() }
+                            onLockApp()
+                        },
+                        modifier = Modifier
+                            .padding(horizontal = 12.dp, vertical = 2.dp)
+                            .testTag("drawer_switch_role_btn")
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+                        Text(
+                            "App Developer",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TextTertiary
+                        )
+                        Text(
+                            "Shivaraj Biradar",
+                            style = MaterialTheme.typography.labelMedium.copy(fontFamily = JetBrainsMonoFontFamily),
+                            color = TealBright
                         )
                     }
                     Spacer(Modifier.height(16.dp))
@@ -237,7 +351,7 @@ fun GymMainApp(
                             Icon(Icons.Outlined.Menu, contentDescription = "Open Menu", tint = TealBright)
                         }
                         Spacer(Modifier.height(8.dp))
-                        GymRoute.entries.filter { it.primaryTab }.forEach { tab ->
+                        primaryTabs.forEach { tab ->
                             NavigationRailItem(
                                 selected = route == tab,
                                 onClick = { navigate(tab) },
@@ -254,58 +368,76 @@ fun GymMainApp(
                     snackbarHost = { SnackbarHost(snackbarHostState) },
                     topBar = {
                         if (selectedMember == null) {
-                            TopAppBar(
-                                title = {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text(
-                                            if (route == GymRoute.DASHBOARD) "GYM PRO" else route.title,
-                                            style = MaterialTheme.typography.titleLarge
-                                        )
-                                        if (route == GymRoute.DASHBOARD) {
-                                            Spacer(Modifier.width(8.dp))
+                            Column {
+                                TopAppBar(
+                                    title = {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
                                             Text(
-                                                settings.gymName,
-                                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily),
-                                                color = TealBright
+                                                if (route == GymRoute.DASHBOARD) "GYM PRO" else route.title,
+                                                style = MaterialTheme.typography.titleLarge
                                             )
-                                        }
-                                    }
-                                },
-                                navigationIcon = {
-                                    if (!useRail) {
-                                        IconButton(
-                                            onClick = { scope.launch { drawerState.open() } },
-                                            modifier = Modifier.testTag("open_drawer_btn")
-                                        ) {
-                                            Icon(Icons.Outlined.Menu, contentDescription = "Navigation Menu", tint = TealBright)
-                                        }
-                                    }
-                                },
-                                actions = {
-                                    IconButton(
-                                        onClick = { navigate(GymRoute.NOTIFICATIONS) },
-                                        modifier = Modifier.testTag("topbar_alerts_btn")
-                                    ) {
-                                        if (metrics.unreadNotifications > 0) {
-                                            BadgedBox(badge = { Badge { Text("${metrics.unreadNotifications}") } }) {
-                                                Icon(Icons.Outlined.Notifications, contentDescription = "Alerts")
+                                            Spacer(Modifier.width(8.dp))
+                                            Surface(
+                                                color = roleAccent.copy(alpha = 0.14f),
+                                                shape = RoundedCornerShape(6.dp)
+                                            ) {
+                                                Text(
+                                                    role.label.uppercase(),
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily),
+                                                    color = roleAccent,
+                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                )
                                             }
-                                        } else {
-                                            Icon(Icons.Outlined.Notifications, contentDescription = "Alerts")
                                         }
-                                    }
-                                },
-                                colors = TopAppBarDefaults.topAppBarColors(containerColor = CharcoalBase)
-                            )
+                                    },
+                                    navigationIcon = {
+                                        if (!useRail) {
+                                            IconButton(
+                                                onClick = { scope.launch { drawerState.open() } },
+                                                modifier = Modifier.testTag("open_drawer_btn")
+                                            ) {
+                                                Icon(Icons.Outlined.Menu, contentDescription = "Navigation Menu", tint = TealBright)
+                                            }
+                                        }
+                                    },
+                                    actions = {
+                                        if (!isTrainer) {
+                                            IconButton(
+                                                onClick = { navigate(GymRoute.NOTIFICATIONS) },
+                                                modifier = Modifier.testTag("topbar_alerts_btn")
+                                            ) {
+                                                if (metrics.unreadNotifications > 0) {
+                                                    BadgedBox(badge = { Badge { Text("${metrics.unreadNotifications}") } }) {
+                                                        Icon(Icons.Outlined.Notifications, contentDescription = "Alerts")
+                                                    }
+                                                } else {
+                                                    Icon(Icons.Outlined.Notifications, contentDescription = "Alerts")
+                                                }
+                                            }
+                                        }
+                                        IconButton(
+                                            onClick = onLockApp,
+                                            modifier = Modifier.testTag("topbar_lock_btn")
+                                        ) {
+                                            Icon(Icons.Outlined.Lock, contentDescription = "Lock / Switch Role", tint = roleAccent, modifier = Modifier.size(20.dp))
+                                        }
+                                    },
+                                    colors = TopAppBarDefaults.topAppBarColors(containerColor = CharcoalSurface)
+                                )
+                                HorizontalDivider(color = CharcoalDivider, thickness = 1.dp)
+                            }
                         }
                     },
                     bottomBar = {
                         if (!useRail && selectedMember == null) {
-                            NavigationBar(
-                                containerColor = CharcoalSurface,
-                                windowInsets = WindowInsets.navigationBars
-                            ) {
-                                GymRoute.entries.filter { it.primaryTab }.forEach { tab ->
+                            Column {
+                                HorizontalDivider(color = CharcoalDivider, thickness = 1.dp)
+                                NavigationBar(
+                                    containerColor = CharcoalSurface,
+                                    tonalElevation = 0.dp,
+                                    windowInsets = WindowInsets.navigationBars
+                                ) {
+                                primaryTabs.forEach { tab ->
                                     NavigationBarItem(
                                         selected = route == tab,
                                         onClick = { navigate(tab) },
@@ -314,6 +446,7 @@ fun GymMainApp(
                                         modifier = Modifier.testTag("bottom_nav_${tab.name.lowercase()}")
                                     )
                                 }
+                            }
                             }
                         }
                     }
@@ -330,7 +463,11 @@ fun GymMainApp(
                             )
                         }
 
-                        Crossfade(targetState = route, label = "gym_route_transition") { current ->
+                        Crossfade(
+                            targetState = route,
+                            animationSpec = tween(durationMillis = 120),
+                            label = "gym_route_transition"
+                        ) { current ->
                             when (current) {
                                 GymRoute.DASHBOARD -> DashboardScreen(
                                     settings = settings,
@@ -351,7 +488,9 @@ fun GymMainApp(
                                         selectedMember = m
                                         route = GymRoute.MEMBERS
                                     },
-                                    onOpenPlans = { navigate(GymRoute.PLANS) }
+                                    onOpenPlans = { navigate(GymRoute.PLANS) },
+                                    onOpenWorkouts = { navigate(GymRoute.WORKOUTS) },
+                                    onOpenReports = { navigate(GymRoute.REPORTS) }
                                 )
 
                                 GymRoute.MEMBERS -> MembersScreen(
@@ -363,7 +502,7 @@ fun GymMainApp(
                                     payments = payments,
                                     attendance = attendance,
                                     selectedMember = selectedMember,
-                                    openCreateOnLaunch = openAddMember,
+                                    openCreateOnLaunch = openAddMember && !isTrainer,
                                     onClearCreateOnLaunch = { openAddMember = false },
                                     onSelectMember = { selectedMember = it },
                                     onSaveMember = { m, method, done -> vm.saveMember(m, method) { done() } },
@@ -371,12 +510,14 @@ fun GymMainApp(
                                     onRenewMember = { m, plan, paid, method, done -> vm.renewMember(m, plan, paid, method, done) },
                                     onRecordPayment = { m, amt, method, note -> vm.recordPayment(m, amt, method, note) },
                                     onSendWhatsapp = { m, tmpl, text -> vm.sendWhatsapp(m, tmpl, text) },
-                                    onOpenPlans = { navigate(GymRoute.PLANS) }
+                                    onOpenPlans = { navigate(GymRoute.PLANS) },
+                                    isTrainerMode = isTrainer
                                 )
 
                                 GymRoute.ATTENDANCE -> AttendanceScreen(
                                     members = members,
                                     attendance = attendance,
+                                    kioskMode = false,
                                     onProcessAttendance = { code, src, cb -> vm.processAttendance(code, src, cb) }
                                 )
 
@@ -405,7 +546,8 @@ fun GymMainApp(
                                     onDeleteTrainer = { vm.deleteTrainer(it) },
                                     onSaveWorkout = { w, done -> vm.saveWorkoutPlan(w, done) },
                                     onDeleteWorkout = { vm.deleteWorkoutPlan(it) },
-                                    onAssignWorkout = { id, wk -> vm.assignWorkoutToMember(id, wk) }
+                                    onAssignWorkout = { id, wk -> vm.assignWorkoutToMember(id, wk) },
+                                    isTrainerMode = isTrainer
                                 )
 
                                 GymRoute.WORKOUTS -> TrainersWorkoutsScreen(
@@ -417,7 +559,8 @@ fun GymMainApp(
                                     onDeleteTrainer = { vm.deleteTrainer(it) },
                                     onSaveWorkout = { w, done -> vm.saveWorkoutPlan(w, done) },
                                     onDeleteWorkout = { vm.deleteWorkoutPlan(it) },
-                                    onAssignWorkout = { id, wk -> vm.assignWorkoutToMember(id, wk) }
+                                    onAssignWorkout = { id, wk -> vm.assignWorkoutToMember(id, wk) },
+                                    isTrainerMode = isTrainer
                                 )
 
                                 GymRoute.WHATSAPP -> WhatsappScreen(
@@ -455,6 +598,7 @@ fun GymMainApp(
                                     onRestoreBackupJson = { vm.restoreBackupJson(it) },
                                     onVerifyPin = { pinManager.verifyPin(it) },
                                     onChangePin = { pinManager.setPin(it) },
+                                    onChangeTrainerPin = { pinManager.setTrainerPin(it) },
                                     onLockApp = onLockApp,
                                     onMessage = { vm.emitMessage(it) }
                                 )
@@ -471,6 +615,7 @@ fun GymMainApp(
                                     onRestoreBackupJson = { vm.restoreBackupJson(it) },
                                     onVerifyPin = { pinManager.verifyPin(it) },
                                     onChangePin = { pinManager.setPin(it) },
+                                    onChangeTrainerPin = { pinManager.setTrainerPin(it) },
                                     onLockApp = onLockApp,
                                     onMessage = { vm.emitMessage(it) }
                                 )

@@ -119,6 +119,8 @@ class GymRepository(private val dao: GymDao) {
                 id = "gym",
                 gymName = settings.gymName.trim().take(100),
                 ownerName = settings.ownerName.trim().take(100),
+                upiId = settings.upiId.trim().take(100),
+                upiPayeeName = settings.upiPayeeName.trim().ifBlank { settings.gymName.trim() }.take(100),
                 currency = "INR",
                 createdAtMillis = if (settings.createdAtMillis > 0L) settings.createdAtMillis else now,
                 updatedAtMillis = now
@@ -343,7 +345,7 @@ class GymRepository(private val dao: GymDao) {
 
         val member = when (source) {
             AttendanceSource.QR_SCAN -> members.firstOrNull { it.qrToken == trimmed }
-                ?: throw IllegalArgumentException("Invalid QR pass. No matching member found in golds.ymg.")
+                ?: throw IllegalArgumentException("Invalid QR pass. No matching member found in Golds Gym Sindagi.")
             AttendanceSource.MANUAL -> members.firstOrNull { it.id == trimmed || it.qrToken == trimmed }
                 ?: throw IllegalArgumentException("Member not found.")
         }
@@ -556,6 +558,14 @@ class GymRepository(private val dao: GymDao) {
             throw IllegalStateException("Duplicate prevented: ${template.label} was already sent/simulated for ${member.fullName} today.")
         }
 
+        val upiLink = if (member.pendingAmount > 0.0) {
+            WhatsappClient.buildUpiPayLink(
+                upiId = settings.upiId,
+                payeeName = settings.upiPayeeName.ifBlank { settings.gymName },
+                amount = member.pendingAmount,
+                note = "${settings.gymName} - ${member.fullName}"
+            )
+        } else ""
         val preview = WhatsappClient.buildPreview(
             template = template,
             gymName = settings.gymName,
@@ -564,7 +574,9 @@ class GymRepository(private val dao: GymDao) {
             expiryDate = Formatters.formatDate(member.expiryDate),
             pendingAmount = Formatters.formatInr(member.pendingAmount),
             paidAmount = Formatters.formatInr(member.amountPaid),
-            customText = customMessage.trim()
+            customText = customMessage.trim(),
+            upiPayLink = upiLink,
+            upiId = settings.upiId
         ).take(1000)
 
         val (status, errorDetail) = when {

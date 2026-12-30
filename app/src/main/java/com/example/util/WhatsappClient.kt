@@ -1,5 +1,9 @@
 package com.example.util
 
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -7,6 +11,9 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
+import java.io.File
+import java.net.URLEncoder
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 enum class WhatsappTemplate(
@@ -37,8 +44,10 @@ sealed interface WhatsappDispatchResult {
 }
 
 /**
- * Sends requests ONLY to the owner's secure backend Cloud Function endpoint.
- * Meta WhatsApp Business Cloud API tokens and Phone Number IDs are NEVER stored in the APK.
+ * Supports:
+ * 1) Direct instant WhatsApp launch with formatted payment/receipt details & UPI pay link (no backend required).
+ * 2) Direct PDF receipt sharing to WhatsApp via FileProvider.
+ * 3) Official Meta WhatsApp Business Cloud API via owner's secure backend Cloud Function endpoint.
  */
 object WhatsappClient {
 
@@ -46,6 +55,33 @@ object WhatsappClient {
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
         .build()
+
+    private fun enc(value: String): String = URLEncoder.encode(value, "UTF-8")
+
+    fun normalizeIndianWhatsappPhone(rawPhone: String): String {
+        val digits = rawPhone.filter { it.isDigit() }
+        return when {
+            digits.length == 10 -> "91$digits"
+            digits.startsWith("0") && digits.length == 11 -> "91${digits.drop(1)}"
+            else -> digits
+        }
+    }
+
+    /**
+     * Generates a valid UPI deep link ONLY when the owner has configured a real UPI ID in Settings.
+     */
+    fun buildUpiPayLink(
+        upiId: String,
+        payeeName: String,
+        amount: Double,
+        note: String
+    ): String {
+        val cleanUpi = upiId.trim()
+        if (cleanUpi.isBlank() || !cleanUpi.contains("@")) return ""
+        val cleanName = payeeName.trim().ifBlank { "Golds Gym Sindagi" }
+        val amtPart = if (amount > 0.0) "&am=${String.format(Locale.US, "%.2f", amount)}" else ""
+        return "upi://pay?pa=${enc(cleanUpi)}&pn=${enc(cleanName)}$amtPart&cu=INR&tn=${enc(note.take(80))}"
+    }
 
     fun buildPreview(
         template: WhatsappTemplate,
@@ -55,32 +91,107 @@ object WhatsappClient {
         expiryDate: String,
         pendingAmount: String,
         paidAmount: String = "",
-        customText: String = ""
-    ): String = when (template) {
-        WhatsappTemplate.EXPIRY_7_DAYS ->
-            "Hi $memberName, your $planName membership at $gymName expires in 7 days ($expiryDate). Renew early to stay on track!"
-        WhatsappTemplate.EXPIRY_3_DAYS ->
-            "Reminder: $memberName, your $gymName membership expires in 3 days ($expiryDate). Please contact the front desk to renew."
-        WhatsappTemplate.EXPIRY_TODAY ->
-            "Hi $memberName, your $gymName membership expires today ($expiryDate). Renew today to continue uninterrupted access."
-        WhatsappTemplate.PENDING_FEE ->
-            "Hi $memberName, a balance of $pendingAmount is pending for your $planName plan at $gymName. Kindly clear it at your convenience."
-        WhatsappTemplate.PAYMENT_CONFIRMATION ->
-            "Thank you $memberName! We received $paidAmount at $gymName. Remaining balance: $pendingAmount."
-        WhatsappTemplate.PAYMENT_RECEIPT ->
-            "Receipt from $gymName: Payment of $paidAmount confirmed for $memberName ($planName). Balance due: $pendingAmount."
-        WhatsappTemplate.WELCOME ->
-            "Welcome to $gymName, $memberName! Your $planName membership is active until $expiryDate. Reply STOP anytime to opt out."
-        WhatsappTemplate.RENEWAL_CONFIRMATION ->
-            "Hi $memberName, your $gymName membership ($planName) has been renewed until $expiryDate. Let's crush your goals!"
-        WhatsappTemplate.MEMBERSHIP_EXPIRED ->
-            "Hi $memberName, your $gymName membership expired on $expiryDate. We'd love to welcome you back whenever you're ready."
-        WhatsappTemplate.BIRTHDAY ->
-            "Happy Birthday $memberName! Wishing you strength, health, and PRs all year from $gymName."
-        WhatsappTemplate.ANNOUNCEMENT ->
-            customText.ifBlank { "Important update from $gymName. Check with the front desk for schedule details." }
-        WhatsappTemplate.CUSTOM ->
-            customText.ifBlank { "Hello $memberName, message from $gymName." }
+        customText: String = "",
+        upiPayLink: String = "",
+        upiId: String = ""
+    ): String {
+        val base = when (template) {
+            WhatsappTemplate.EXPIRY_7_DAYS ->
+                "Hi $memberName, your $planName membership at $gymName expires in 7 days ($expiryDate). Renew early to stay on track!"
+            WhatsappTemplate.EXPIRY_3_DAYS ->
+                "Reminder: $memberName, your $gymName membership expires in 3 days ($expiryDate). Please contact the front desk to renew."
+            WhatsappTemplate.EXPIRY_TODAY ->
+                "Hi $memberName, your $gymName membership expires today ($expiryDate). Renew today to continue uninterrupted access."
+            WhatsappTemplate.PENDING_FEE ->
+                "Hi $memberName, a balance of $pendingAmount is pending for your $planName plan at $gymName. Kindly clear it at your convenience."
+            WhatsappTemplate.PAYMENT_CONFIRMATION ->
+                "Thank you $memberName! We received $paidAmount at $gymName. Remaining balance: $pendingAmount."
+            WhatsappTemplate.PAYMENT_RECEIPT ->
+                "Receipt from $gymName: Payment of $paidAmount confirmed for $memberName ($planName). Balance due: $pendingAmount."
+            WhatsappTemplate.WELCOME ->
+                "Welcome to $gymName, $memberName! Your $planName membership is active until $expiryDate. Reply STOP anytime to opt out."
+            WhatsappTemplate.RENEWAL_CONFIRMATION ->
+                "Hi $memberName, your $gymName membership ($planName) has been renewed until $expiryDate. Let's crush your goals!"
+            WhatsappTemplate.MEMBERSHIP_EXPIRED ->
+                "Hi $memberName, your $gymName membership expired on $expiryDate. We'd love to welcome you back whenever you're ready."
+            WhatsappTemplate.BIRTHDAY ->
+                "Happy Birthday $memberName! Wishing you strength, health, and PRs all year from $gymName."
+            WhatsappTemplate.ANNOUNCEMENT ->
+                customText.ifBlank { "Important update from $gymName. Check with the front desk for schedule details." }
+            WhatsappTemplate.CUSTOM ->
+                customText.ifBlank { "Hello $memberName, message from $gymName." }
+        }
+        val includePay = template in setOf(
+            WhatsappTemplate.PENDING_FEE,
+            WhatsappTemplate.EXPIRY_7_DAYS,
+            WhatsappTemplate.EXPIRY_3_DAYS,
+            WhatsappTemplate.EXPIRY_TODAY,
+            WhatsappTemplate.MEMBERSHIP_EXPIRED,
+            WhatsappTemplate.PAYMENT_RECEIPT,
+            WhatsappTemplate.PAYMENT_CONFIRMATION
+        )
+        return if (includePay && upiPayLink.isNotBlank()) {
+            "$base\n\nPay via UPI (${upiId.trim()}):\n$upiPayLink"
+        } else {
+            base
+        }
+    }
+
+    fun openDirectWhatsApp(context: Context, rawPhone: String, message: String): Boolean {
+        val phone = normalizeIndianWhatsappPhone(rawPhone)
+        val uri = Uri.parse("https://wa.me/$phone?text=${enc(message)}")
+        val packages = listOf("com.whatsapp", "com.whatsapp.w4b")
+        for (pkg in packages) {
+            try {
+                val intent = Intent(Intent.ACTION_VIEW, uri).apply {
+                    setPackage(pkg)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(intent)
+                return true
+            } catch (_: Exception) {
+            }
+        }
+        return try {
+            context.startActivity(Intent(Intent.ACTION_VIEW, uri).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            })
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    fun sharePdfOnWhatsApp(context: Context, pdfFile: File, rawPhone: String, caption: String) {
+        val uri = FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.fileprovider",
+            pdfFile
+        )
+        val phone = normalizeIndianWhatsappPhone(rawPhone)
+        val jid = if (phone.length >= 10) "$phone@s.whatsapp.net" else null
+        for (pkg in listOf("com.whatsapp", "com.whatsapp.w4b")) {
+            try {
+                val intent = Intent(Intent.ACTION_SEND).apply {
+                    type = "application/pdf"
+                    setPackage(pkg)
+                    putExtra(Intent.EXTRA_STREAM, uri)
+                    putExtra(Intent.EXTRA_TEXT, caption)
+                    if (jid != null) putExtra("jid", jid)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                context.startActivity(intent)
+                return
+            } catch (_: Exception) {
+            }
+        }
+        val fallback = Intent(Intent.ACTION_SEND).apply {
+            type = "application/pdf"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_TEXT, caption)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.startActivity(Intent.createChooser(fallback, "Share Payment Receipt"))
     }
 
     suspend fun dispatch(

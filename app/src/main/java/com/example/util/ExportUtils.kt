@@ -119,8 +119,9 @@ object ExportUtils {
             y += 40f
         }
 
-        canvas.drawText("Owner: ${settings.ownerName}  |  Contact: ${settings.phone.ifBlank { "—" }}", 40f, 760f, labelPaint)
-        canvas.drawText("Thank you for training with ${settings.gymName}.", 40f, 782f, labelPaint)
+        canvas.drawText("Owner: ${settings.ownerName}  |  Contact: ${settings.phone.ifBlank { "—" }}", 40f, 756f, labelPaint)
+        canvas.drawText("Thank you for training with ${settings.gymName}.", 40f, 778f, labelPaint)
+        canvas.drawText("App Developer: Shivaraj Biradar  ·  GYM PRO", 40f, 800f, labelPaint)
 
         doc.finishPage(page)
         FileOutputStream(file).use { out -> doc.writeTo(out) }
@@ -197,6 +198,7 @@ object ExportUtils {
             y += 20f
         }
 
+        canvas.drawText("App Developer: Shivaraj Biradar  ·  GYM PRO", 40f, 806f, bodyPaint)
         doc.finishPage(page)
         FileOutputStream(file).use { out -> doc.writeTo(out) }
         doc.close()

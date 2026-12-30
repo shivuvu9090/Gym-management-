@@ -16,13 +16,15 @@ import com.example.data.model.WorkoutPlan
 @Entity(tableName = "settings")
 data class SettingsEntity(
     @PrimaryKey val id: String = "gym",
-    val gymName: String = "golds.ymg",
+    val gymName: String = "Golds Gym Sindagi",
     val ownerName: String = "Sohail",
     val phone: String = "",
     val whatsappNumber: String = "",
     val address: String = "",
     val currency: String = "INR",
     val logoUri: String = "",
+    val upiId: String = "",
+    val upiPayeeName: String = "Golds Gym Sindagi",
     val reminder7Days: Boolean = true,
     val reminder3Days: Boolean = true,
     val reminderOnExpiry: Boolean = true,
@@ -33,6 +35,7 @@ data class SettingsEntity(
 ) {
     fun toModel() = GymSettings(
         id, gymName, ownerName, phone, whatsappNumber, address, currency, logoUri,
+        upiId, upiPayeeName,
         reminder7Days, reminder3Days, reminderOnExpiry, whatsappTestMode, whatsappBackendUrl,
         createdAtMillis, updatedAtMillis
     )
@@ -40,6 +43,7 @@ data class SettingsEntity(
 
 fun GymSettings.toEntity() = SettingsEntity(
     id.ifBlank { "gym" }, gymName, ownerName, phone, whatsappNumber, address, currency, logoUri,
+    upiId, upiPayeeName,
     reminder7Days, reminder3Days, reminderOnExpiry, whatsappTestMode, whatsappBackendUrl,
     createdAtMillis, updatedAtMillis
 )

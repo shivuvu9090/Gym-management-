@@ -101,6 +101,7 @@ import com.example.ui.theme.TextTertiary
 import com.example.util.ExportUtils
 import com.example.util.Formatters
 import com.example.util.QrUtils
+import com.example.util.WhatsappClient
 import com.example.util.WhatsappTemplate
 
 enum class MemberFilter(val label: String) {
@@ -129,7 +130,8 @@ fun MembersScreen(
     onRenewMember: (Member, MembershipPlan, Double, PaymentMethod, () -> Unit) -> Unit,
     onRecordPayment: (Member, Double, PaymentMethod, String) -> Unit,
     onSendWhatsapp: (Member, WhatsappTemplate, String) -> Unit,
-    onOpenPlans: () -> Unit
+    onOpenPlans: () -> Unit,
+    isTrainerMode: Boolean = false
 ) {
     var search by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf(MemberFilter.ALL) }
@@ -160,7 +162,8 @@ fun MembersScreen(
             },
             onSendWhatsapp = { template, text ->
                 onSendWhatsapp(liveMember, template, text)
-            }
+            },
+            isTrainerMode = isTrainerMode
         )
     } else {
         val filtered = remember(members, search, filter) {
@@ -182,16 +185,18 @@ fun MembersScreen(
         Scaffold(
             containerColor = CharcoalBase,
             floatingActionButton = {
-                FloatingActionButton(
-                    onClick = {
-                        editingMember = null
-                        showForm = true
-                    },
-                    containerColor = TealPrimary,
-                    contentColor = OnTealDark,
-                    modifier = Modifier.testTag("add_member_fab")
-                ) {
-                    Icon(Icons.Outlined.Add, contentDescription = "Add Member")
+                if (!isTrainerMode) {
+                    FloatingActionButton(
+                        onClick = {
+                            editingMember = null
+                            showForm = true
+                        },
+                        containerColor = TealPrimary,
+                        contentColor = OnTealDark,
+                        modifier = Modifier.testTag("add_member_fab")
+                    ) {
+                        Icon(Icons.Outlined.Add, contentDescription = "Add Member")
+                    }
                 }
             }
         ) { inner ->
@@ -270,10 +275,15 @@ fun MembersScreen(
                                         )
                                         Spacer(Modifier.height(2.dp))
                                         Text(
-                                            "Exp ${Formatters.formatDate(m.expiryDate)}" +
-                                                if (m.pendingAmount > 0) " · Due ${Formatters.formatInr(m.pendingAmount)}" else " · Paid",
+                                            if (isTrainerMode) {
+                                                "Exp ${Formatters.formatDate(m.expiryDate)}" +
+                                                    if (m.workoutSchedule.isNotBlank()) " · ${m.workoutSchedule}" else ""
+                                            } else {
+                                                "Exp ${Formatters.formatDate(m.expiryDate)}" +
+                                                    if (m.pendingAmount > 0) " · Due ${Formatters.formatInr(m.pendingAmount)}" else " · Paid"
+                                            },
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = if (m.pendingAmount > 0) StatusWarning else StatusSuccess
+                                            color = if (!isTrainerMode && m.pendingAmount > 0) StatusWarning else StatusSuccess
                                         )
                                     }
                                     MemberStatusPill(status)
@@ -651,7 +661,8 @@ private fun MemberDetailView(
     onDelete: () -> Unit,
     onRenew: (MembershipPlan, Double, PaymentMethod) -> Unit,
     onRecordPayment: (Double, PaymentMethod, String) -> Unit,
-    onSendWhatsapp: (WhatsappTemplate, String) -> Unit
+    onSendWhatsapp: (WhatsappTemplate, String) -> Unit,
+    isTrainerMode: Boolean = false
 ) {
     val context = LocalContext.current
     val status = Formatters.computeMemberStatus(member.expiryDate)
@@ -669,11 +680,13 @@ private fun MemberDetailView(
                     }
                 },
                 actions = {
-                    IconButton(onClick = onEdit) {
-                        Icon(Icons.Outlined.Edit, contentDescription = "Edit Member", tint = TealBright)
-                    }
-                    IconButton(onClick = onDelete) {
-                        Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete Member", tint = StatusError)
+                    if (!isTrainerMode) {
+                        IconButton(onClick = onEdit) {
+                            Icon(Icons.Outlined.Edit, contentDescription = "Edit Member", tint = TealBright)
+                        }
+                        IconButton(onClick = onDelete) {
+                            Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete Member", tint = StatusError)
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = CharcoalBase)
@@ -703,51 +716,94 @@ private fun MemberDetailView(
                     InfoRow("Plan", member.planName)
                     InfoRow("Joined", Formatters.formatDate(member.joiningDate))
                     InfoRow("Valid", "${Formatters.formatDate(member.startDate)} → ${Formatters.formatDate(member.expiryDate)}")
-                    InfoRow("Total Fee", Formatters.formatInr(member.totalFee))
-                    InfoRow("Paid", Formatters.formatInr(member.amountPaid), StatusSuccess)
-                    InfoRow("Pending", Formatters.formatInr(member.pendingAmount), if (member.pendingAmount > 0) StatusWarning else StatusSuccess)
+                    if (!isTrainerMode) {
+                        InfoRow("Total Fee", Formatters.formatInr(member.totalFee))
+                        InfoRow("Paid", Formatters.formatInr(member.amountPaid), StatusSuccess)
+                        InfoRow("Pending", Formatters.formatInr(member.pendingAmount), if (member.pendingAmount > 0) StatusWarning else StatusSuccess)
+                    }
                     if (member.trainerName.isNotBlank()) InfoRow("Trainer", member.trainerName)
                     if (member.workoutSchedule.isNotBlank()) InfoRow("Workout", member.workoutSchedule)
-                    if (member.email.isNotBlank()) InfoRow("Email", member.email)
+                    if (!isTrainerMode && member.email.isNotBlank()) InfoRow("Email", member.email)
                     if (member.bodyType.isNotBlank()) InfoRow("Body Type", member.bodyType)
                     if (member.emergencyContact.isNotBlank()) InfoRow("Emergency", member.emergencyContact)
                     if (member.dateOfBirth.isNotBlank()) InfoRow("DOB", member.dateOfBirth)
-                    InfoRow("WhatsApp", if (member.whatsappOptOut) "Opted Out" else if (member.whatsappConsent) "Consented" else "No Consent")
+                    if (!isTrainerMode) {
+                        InfoRow("WhatsApp", if (member.whatsappOptOut) "Opted Out" else if (member.whatsappConsent) "Consented" else "No Consent")
+                    }
                     if (member.notes.isNotBlank()) InfoRow("Notes", member.notes)
 
-                    Spacer(Modifier.height(14.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        Button(
-                            onClick = { showRenewDialog = true },
-                            colors = ButtonDefaults.buttonColors(containerColor = TealPrimary, contentColor = OnTealDark),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(Icons.Outlined.Autorenew, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Renew")
-                        }
-                        if (member.pendingAmount > 0) {
-                            OutlinedButton(
-                                onClick = { showPayDialog = true },
+                    if (!isTrainerMode) {
+                        Spacer(Modifier.height(14.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            Button(
+                                onClick = { showRenewDialog = true },
+                                colors = ButtonDefaults.buttonColors(containerColor = TealPrimary, contentColor = OnTealDark),
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Icon(Icons.Outlined.Payments, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Icon(Icons.Outlined.Autorenew, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text("Pay Due")
+                                Text("Renew")
+                            }
+                            if (member.pendingAmount > 0) {
+                                OutlinedButton(
+                                    onClick = { showPayDialog = true },
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Icon(Icons.Outlined.Payments, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Pay Due")
+                                }
                             }
                         }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedButton(
-                        onClick = {
-                            val tmpl = if (member.pendingAmount > 0) WhatsappTemplate.PENDING_FEE else WhatsappTemplate.WELCOME
-                            onSendWhatsapp(tmpl, "")
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(Icons.Outlined.Message, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Send WhatsApp Reminder")
+                        Spacer(Modifier.height(8.dp))
+                        Button(
+                            onClick = {
+                                val tmpl = if (member.pendingAmount > 0) WhatsappTemplate.PENDING_FEE else WhatsappTemplate.WELCOME
+                                val upiLink = if (member.pendingAmount > 0) {
+                                    WhatsappClient.buildUpiPayLink(
+                                        upiId = settings.upiId,
+                                        payeeName = settings.upiPayeeName.ifBlank { settings.gymName },
+                                        amount = member.pendingAmount,
+                                        note = "${settings.gymName} - ${member.fullName}"
+                                    )
+                                } else ""
+                                val msg = WhatsappClient.buildPreview(
+                                    template = tmpl,
+                                    gymName = settings.gymName,
+                                    memberName = member.fullName,
+                                    planName = member.planName,
+                                    expiryDate = Formatters.formatDate(member.expiryDate),
+                                    pendingAmount = Formatters.formatInr(member.pendingAmount),
+                                    paidAmount = Formatters.formatInr(member.amountPaid),
+                                    upiPayLink = upiLink,
+                                    upiId = settings.upiId
+                                )
+                                WhatsappClient.openDirectWhatsApp(context, member.phone, msg)
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = StatusSuccess, contentColor = OnTealDark),
+                            modifier = Modifier.fillMaxWidth().testTag("member_whatsapp_pay_btn")
+                        ) {
+                            Icon(Icons.Outlined.Message, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                if (member.pendingAmount > 0 && settings.upiId.isNotBlank()) "WhatsApp + Pay Link"
+                                else if (member.pendingAmount > 0) "WhatsApp Fee Reminder"
+                                else "Send WhatsApp Message",
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        OutlinedButton(
+                            onClick = {
+                                val tmpl = if (member.pendingAmount > 0) WhatsappTemplate.PENDING_FEE else WhatsappTemplate.WELCOME
+                                onSendWhatsapp(tmpl, "")
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Outlined.Message, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Send via Cloud API (Log)")
+                        }
                     }
                 }
             }
@@ -798,24 +854,26 @@ private fun MemberDetailView(
                 }
             }
 
-            // Payment History
-            item {
-                GymCard(modifier = Modifier.fillMaxWidth()) {
-                    Text("Payment History (${payments.size})", style = MaterialTheme.typography.titleMedium)
-                    Spacer(Modifier.height(8.dp))
-                    if (payments.isEmpty()) {
-                        Text("No payments recorded for this member.", style = MaterialTheme.typography.bodySmall, color = TextTertiary)
-                    } else {
-                        payments.forEach { p ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column {
-                                    Text("${p.receiptNumber} · ${p.method.replace("_", " ")}", style = MaterialTheme.typography.bodyMedium)
-                                    Text(Formatters.formatDate(p.paymentDate), style = MaterialTheme.typography.bodySmall, color = TextTertiary)
+            // Payment History (Owner only)
+            if (!isTrainerMode) {
+                item {
+                    GymCard(modifier = Modifier.fillMaxWidth()) {
+                        Text("Payment History (${payments.size})", style = MaterialTheme.typography.titleMedium)
+                        Spacer(Modifier.height(8.dp))
+                        if (payments.isEmpty()) {
+                            Text("No payments recorded for this member.", style = MaterialTheme.typography.bodySmall, color = TextTertiary)
+                        } else {
+                            payments.forEach { p ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column {
+                                        Text("${p.receiptNumber} · ${p.method.replace("_", " ")}", style = MaterialTheme.typography.bodyMedium)
+                                        Text(Formatters.formatDate(p.paymentDate), style = MaterialTheme.typography.bodySmall, color = TextTertiary)
+                                    }
+                                    Text(Formatters.formatInr(p.amount), style = MaterialTheme.typography.titleSmall.copy(fontFamily = JetBrainsMonoFontFamily), color = StatusSuccess)
                                 }
-                                Text(Formatters.formatInr(p.amount), style = MaterialTheme.typography.titleSmall.copy(fontFamily = JetBrainsMonoFontFamily), color = StatusSuccess)
                             }
                         }
                     }
