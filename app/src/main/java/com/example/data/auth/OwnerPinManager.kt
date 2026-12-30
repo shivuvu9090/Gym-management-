@@ -46,6 +46,13 @@ class OwnerPinManager(private val context: Context) {
     suspend fun verifyTrainerPin(rawPin: String): Boolean =
         verifyRolePin(rawPin, keyTrainerSalt, keyTrainerHash)
 
+    suspend fun clearPin() {
+        context.pinDataStore.edit { prefs ->
+            prefs.remove(keyOwnerSalt)
+            prefs.remove(keyOwnerHash)
+        }
+    }
+
     suspend fun clearTrainerPin() {
         context.pinDataStore.edit { prefs ->
             prefs.remove(keyTrainerSalt)

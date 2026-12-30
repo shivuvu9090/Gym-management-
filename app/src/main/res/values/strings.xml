@@ -1,3 +1,15 @@
 <resources>
-    <string name="app_name">GYM PRO</string>
+    <string name="app_name">GymChief</string>
+    <string name="default_gym_name">Sindagi</string>
+    <string name="developer_name">Shivaraj Biradar</string>
+    <string name="support_phone_display">+91 63666 75503</string>
+    <string name="support_phone_raw">6366675503</string>
+    <string name="support_whatsapp_e164">916366675503</string>
+    <string name="support_email">shivarajbiradar656@gmail.com</string>
+    <string name="whatsapp_help_subtitle">Free help from the GymChief team · +91 63666 75503</string>
+    <string name="whatsapp_setup_body">Chat with the GymChief team on WhatsApp. We help you add your members, fees and reminders.</string>
+    <string name="report_problem_subtitle">Something not working? Tell us and we will fix it as soon as possible.</string>
+    <string name="error_invalid_phone">Please enter a valid phone number.</string>
+    <string name="error_empty_name">Name cannot be empty.</string>
+    <string name="error_invalid_amount">Please enter a valid amount.</string>
 </resources>

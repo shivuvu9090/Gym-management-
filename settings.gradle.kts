@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "GYM PRO"
+rootProject.name = "GymChief"
 
 include(":app")

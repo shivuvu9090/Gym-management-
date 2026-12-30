@@ -1,13 +1,15 @@
-# GYM PRO — Complete Gym Management System (`Golds Gym Sindagi`)
+# God's Gym — Gym Management App
 
-Production-oriented native Android application built with **Kotlin**, **Jetpack Compose (Material 3)**, **Offline Room SQLite Storage**, **Separate Hashed Owner & Trainer PIN Locks (DataStore + PBKDF2WithHmacSHA256)**, **Dedicated Fast QR Attendance Kiosk (CameraX + ZXing)**, **Direct WhatsApp + UPI Pay Link & PDF Receipt Sharing**, **PDF/CSV Reporting**, and **Official Meta WhatsApp Business Cloud API** backend integration.
+Native Android application built with **Kotlin**, **Jetpack Compose (Material 3)**, **Offline Room SQLite Storage**, **Separate Hashed Owner & Trainer PIN Locks (DataStore + PBKDF2WithHmacSHA256)**, **Dedicated Fast QR Attendance Kiosk (CameraX + ZXing)**, **Direct WhatsApp + UPI Pay Link & PDF Receipt Sharing**, **PDF/CSV Reporting**, and **Official Meta WhatsApp Business Cloud API** backend integration.
 
-## Gym Defaults
-- **Gym Name:** `Golds Gym Sindagi`
-- **Application Name:** `GYM PRO`
-- **Owner:** Sohail
-- **App Developer:** Shivaraj Biradar
+## Branding & Support
+- **App Name:** `God's Gym`
+- **Developer:** Shivaraj Biradar
+- **Developer Contact:** `6366675503`
+- **Bug Reporting Contact:** `6366675503`
+- **WhatsApp Contact:** `6366675503`
 - **Currency:** Indian Rupees (`₹` / `INR`)
+- **Minimum Android Version:** Android 13 (`minSdk = 33`)
 - **Initial Database:** Completely empty (no seeded members or fake analytics)
 
 ## Included Modules

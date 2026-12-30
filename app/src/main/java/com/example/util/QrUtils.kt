@@ -84,7 +84,8 @@ object QrUtils {
             textAlign = Paint.Align.CENTER
         }
 
-        canvas.drawText("GYM PRO · ${gymName.uppercase()}", width / 2f, 125f, titlePaint)
+        val passHeader = if (gymName.equals("God's Gym", ignoreCase = true)) "GOD'S GYM" else "GOD'S GYM · ${gymName.uppercase()}"
+        canvas.drawText(passHeader, width / 2f, 125f, titlePaint)
         canvas.drawText("OFFICIAL MEMBER ACCESS PASS", width / 2f, 170f, subPaint)
 
         // White QR container

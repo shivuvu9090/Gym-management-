@@ -2,46 +2,57 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Midnight Navy & Crisp Ice-Blue Surfaces
-val CharcoalVoid = Color(0xFF071630)       // Deep midnight navy (hero badges/headers)
-val CharcoalBase = Color(0xFFF1F6FC)       // Crisp ice-blue screen canvas
-val CharcoalSurface = Color(0xFFFFFFFF)    // Pure white bars, sheets & drawer
-val CharcoalCard = Color(0xFFFFFFFF)       // Pure white elevated cards
-val CharcoalElevated = Color(0xFFE7F0FC)   // Soft ice highlight tint
-val CharcoalBorder = Color(0xFFC7DAF2)     // Crisp cobalt card border
-val CharcoalDivider = Color(0xFFDFEAF7)    // Subtle cool divider
+// GymChief exact dark olive-black & electric lime palette (from screenshots)
+val GcBackgroundDark = Color(0xFF0E1008)
+val GcHeroSurfaceDark = Color(0xFF1A1D12)
+val GcCardDark = Color(0xFF161810)
+val GcCardElevatedDark = Color(0xFF1E2116)
+val GcBottomBarDark = Color(0xFF14160E)
+val GcSheetDark = Color(0xFF191C12)
+val GcBorderDark = Color(0xFF2B2F20)
+val GcDividerDark = Color(0xFF25291C)
+val GcInputBorderDark = Color(0xFF393E2D)
 
-// Electric Royal Blue & Sky Cyan Brand Accents
-val TealPrimary = Color(0xFF155EEF)        // Electric Royal Blue primary CTA
-val TealBright = Color(0xFF0B4CD4)         // High-contrast Royal Blue text on white
-val TealDeep = Color(0xFF0B2E78)           // Deep navy-blue accent
-val TealContainer = Color(0xFFE6EEFF)      // Soft royal blue tint
-val TealGlow = Color(0x22155EEF)
+// Signature Electric Lime Accent
+val GcLime = Color(0xFFD8F443)
+val GcLimePressed = Color(0xFFC1DF2F)
+val GcOnLime = Color(0xFF101207)
+val GcOlivePill = Color(0xFF394218)
+val GcOliveIconBg = Color(0xFF2C3315)
+val GcOliveExampleBg = Color(0xFF283011)
 
-val CyanSecondary = Color(0xFF0284C7)      // Vibrant sky blue
-val CyanContainer = Color(0xFFE0F2FE)      // Soft sky container
+// Setup Help Card (Navy blue tint from screenshot)
+val GcHelpCardBg = Color(0xFF111F32)
+val GcHelpCardBorder = Color(0xFF1D3554)
+val GcHelpCardTitle = Color(0xFF72A9F5)
+val GcHelpCardBody = Color(0xFFBFD0E6)
 
-// Additional Infographic Accent Tokens
-val NavyDeep = Color(0xFF0B1E40)           // Hero banner midnight navy
-val NavyMid = Color(0xFF123575)            // Hero gradient mid navy
-val SkyAccent = Color(0xFF7DD3FC)          // Crisp cyan highlight on dark navy
-val PurpleAccent = Color(0xFF7C3AED)       // Workout tracking violet
-val PurpleContainer = Color(0xFFEDE9FE)
-val GoldAccent = Color(0xFFFBBF24)         // Badge/highlight gold
+// Status Colors
+val GcStatusActive = Color(0xFF3DDB85)
+val GcStatusExpiring = Color(0xFFF5A623)
+val GcStatusExpired = Color(0xFFF25F5C)
 
-// High-Contrast Typography Colors (WCAG AA+)
-val TextPrimary = Color(0xFF0B1E40)        // Midnight navy headings & body
-val TextSecondary = Color(0xFF475B78)      // Slate blue secondary copy
-val TextTertiary = Color(0xFF6B7E99)       // Cool muted captions
-val OnTealDark = Color(0xFFFFFFFF)         // Pure white text on Royal Blue / Emerald buttons
+// Text Colors (Dark)
+val GcTextPrimaryDark = Color(0xFFF4F5EE)
+val GcTextSecondaryDark = Color(0xFF9EA293)
+val GcTextMutedDark = Color(0xFF7A7F70)
+val GcSwitchTrackOffDark = Color(0xFF2B2E24)
+val GcSwitchThumbOffDark = Color(0xFF6B7060)
 
-// Semantic Status Colors
-val StatusSuccess = Color(0xFF059669)
-val StatusSuccessContainer = Color(0xFFD1FAE5)
-val StatusWarning = Color(0xFFD97706)
-val StatusWarningContainer = Color(0xFFFEF3C7)
-val StatusError = Color(0xFFDC2626)
-val StatusErrorContainer = Color(0xFFFEE2E2)
-val StatusInfo = Color(0xFF0284C7)
-val StatusInfoContainer = Color(0xFFE0F2FE)
+// Optional Light Theme Tokens
+val GcBackgroundLight = Color(0xFFF5F6F0)
+val GcHeroSurfaceLight = Color(0xFFFFFFFF)
+val GcCardLight = Color(0xFFFFFFFF)
+val GcBorderLight = Color(0xFFDCE0CF)
+val GcTextPrimaryLight = Color(0xFF12140C)
+val GcTextSecondaryLight = Color(0xFF565B4A)
+val GcOlivePillLight = Color(0xFFE7F0C2)
 
+// Extra accent options for Appearance & colour
+val AccentOptions = listOf(
+    "Lime" to Color(0xFFD8F443),
+    "Mint" to Color(0xFF42F5B3),
+    "Sky" to Color(0xFF5CC4FF),
+    "Amber" to Color(0xFFFFCA42),
+    "Coral" to Color(0xFFFF7A66)
+)
