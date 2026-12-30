@@ -8,6 +8,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 @Database(
     entities = [
@@ -33,6 +35,7 @@ abstract class GymChiefDatabase : RoomDatabase() {
     companion object {
         @Volatile
         private var INSTANCE: GymChiefDatabase? = null
+        private val seedMutex = Mutex()
 
         fun getInstance(context: Context): GymChiefDatabase {
             return INSTANCE ?: synchronized(this) {
@@ -45,20 +48,37 @@ abstract class GymChiefDatabase : RoomDatabase() {
                 context,
                 GymChiefDatabase::class.java,
                 "gymchief_db"
-            ).addCallback(object : Callback() {
-                override fun onCreate(db: SupportSQLiteDatabase) {
-                    super.onCreate(db)
-                    CoroutineScope(Dispatchers.IO).launch {
-                        INSTANCE?.let { seedDefaults(it.dao()) }
+            )
+                .fallbackToDestructiveMigration(dropAllTables = true)
+                .addCallback(object : Callback() {
+                    override fun onCreate(db: SupportSQLiteDatabase) {
+                        super.onCreate(db)
+                        scheduleSeedDefaults()
                     }
-                }
-            }).build()
+
+                    override fun onDestructiveMigration(db: SupportSQLiteDatabase) {
+                        super.onDestructiveMigration(db)
+                        scheduleSeedDefaults()
+                    }
+
+                    override fun onOpen(db: SupportSQLiteDatabase) {
+                        super.onOpen(db)
+                        scheduleSeedDefaults()
+                    }
+                })
+                .build()
+        }
+
+        private fun scheduleSeedDefaults() {
+            CoroutineScope(Dispatchers.IO).launch {
+                INSTANCE?.let { seedDefaults(it.dao()) }
+            }
         }
 
         suspend fun seedDefaults(dao: GymChiefDao) {
-            if (dao.getProfileOnce() == null) {
+            seedMutex.withLock {
+                if (dao.getProfileOnce() != null) return
                 dao.upsertProfile(GymProfileEntity())
-            }
             if (dao.getPlansOnce().isEmpty()) {
                 dao.insertPlan(MembershipPlanEntity(name = "Monthly", durationDays = 30, price = 1000.0, description = "Standard 1 month gym access"))
                 dao.insertPlan(MembershipPlanEntity(name = "Quarterly", durationDays = 90, price = 2700.0, description = "3 months discounted membership"))
@@ -147,6 +167,7 @@ abstract class GymChiefDatabase : RoomDatabase() {
             )
             dao.insertGroup(MemberGroupEntity(name = "Morning Batch", description = "5:30 AM – 9:30 AM"))
             dao.insertGroup(MemberGroupEntity(name = "Evening Batch", description = "5:00 PM – 9:30 PM"))
+            }
         }
     }
 }
