@@ -12,4 +12,8 @@
     <string name="error_invalid_phone">Please enter a valid phone number.</string>
     <string name="error_empty_name">Name cannot be empty.</string>
     <string name="error_invalid_amount">Please enter a valid amount.</string>
+    <string name="demo_pdf_view_title">View demo PDF</string>
+    <string name="demo_pdf_view_subtitle">Open 4-page GymChief brochure for gym owners</string>
+    <string name="demo_pdf_share_title">Share demo PDF</string>
+    <string name="demo_pdf_share_subtitle">Send brochure straight to WhatsApp or email</string>
 </resources>

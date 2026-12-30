@@ -256,6 +256,20 @@ fun GcMoreScreen(
             // HELP AND SUPPORT (EXACT requested replacements: +91 63666 75503 & shivarajbiradar656@gmail.com!)
             GcMenuGroup(title = "Help and support") {
                 GcMenuRow(
+                    icon = Icons.Outlined.PictureAsPdf,
+                    title = "View demo PDF",
+                    subtitle = "Open 4-page GymChief brochure for gym owners",
+                    onClick = { GymChiefIntents.viewDemoPdf(context) },
+                    testTag = "more_view_demo_pdf"
+                )
+                GcMenuRow(
+                    icon = Icons.Outlined.Share,
+                    title = "Share demo PDF",
+                    subtitle = "Send brochure straight to WhatsApp or email",
+                    onClick = { GymChiefIntents.shareDemoPdf(context) },
+                    testTag = "more_share_demo_pdf"
+                )
+                GcMenuRow(
                     icon = Icons.Outlined.Chat,
                     title = "Chat on WhatsApp",
                     subtitle = "Free help from the GymChief team · ${GymChiefIntents.SUPPORT_PHONE_DISPLAY}",
