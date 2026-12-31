@@ -1,7 +1,11 @@
-const CACHE_NAME = 'gymchief-pwa-v1';
+const CACHE_NAME = 'gymchief-pwa-v2';
 const ASSETS = [
   './',
   './index.html',
+  './styles.css',
+  './data.js',
+  './modals-more.js',
+  './app.js',
   './manifest.webmanifest',
   './icon-192.png',
   './icon-512.png',
