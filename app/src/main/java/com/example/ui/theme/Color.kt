@@ -2,57 +2,66 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// GymChief exact dark olive-black & electric lime palette (from screenshots)
-val GcBackgroundDark = Color(0xFF0E1008)
-val GcHeroSurfaceDark = Color(0xFF1A1D12)
-val GcCardDark = Color(0xFF161810)
-val GcCardElevatedDark = Color(0xFF1E2116)
-val GcBottomBarDark = Color(0xFF14160E)
-val GcSheetDark = Color(0xFF191C12)
-val GcBorderDark = Color(0xFF2B2F20)
-val GcDividerDark = Color(0xFF25291C)
-val GcInputBorderDark = Color(0xFF393E2D)
+// GymChief exact pitch-black & neon-green dashboard palette (reference match)
+val GcBackgroundDark = Color(0xFF040604)
+val GcHeroSurfaceDark = Color(0xFF0A0F08)
+val GcCardDark = Color(0xFF0D120A)
+val GcCardElevatedDark = Color(0xFF141B10)
+val GcBottomBarDark = Color(0xFF080C06)
+val GcSheetDark = Color(0xFF0E130B)
+val GcBorderDark = Color(0xFF212B19)
+val GcDividerDark = Color(0xFF1B2315)
+val GcInputBorderDark = Color(0xFF2D3824)
 
-// Signature Electric Lime Accent
-val GcLime = Color(0xFFD8F443)
-val GcLimePressed = Color(0xFFC1DF2F)
-val GcOnLime = Color(0xFF101207)
-val GcOlivePill = Color(0xFF394218)
-val GcOliveIconBg = Color(0xFF2C3315)
-val GcOliveExampleBg = Color(0xFF283011)
+// Signature Neon Green Accent & Reference Dashboard Accents
+val GcLime = Color(0xFF8CFF1A)
+val GcLimePressed = Color(0xFF6ED40B)
+val GcOnLime = Color(0xFF091103)
+val GcOlivePill = Color(0xFF243B0B)
+val GcOliveIconBg = Color(0xFF1A2D08)
+val GcOliveExampleBg = Color(0xFF162507)
 
-// Setup Help Card (Navy blue tint from screenshot)
-val GcHelpCardBg = Color(0xFF111F32)
-val GcHelpCardBorder = Color(0xFF1D3554)
+val GcOrange = Color(0xFFF59224)
+val GcOrangeDeep = Color(0xFF4A2005)
+val GcRed = Color(0xFFFF4D57)
+val GcRedSolid = Color(0xFFFF6B6B)
+val GcPurple = Color(0xFF7B4CE2)
+val GcPurpleDeep = Color(0xFF261248)
+val GcTeal = Color(0xFF38C9D4)
+val GcWaGreen = Color(0xFF25D366)
+
+// Setup Help Card (Navy blue tint)
+val GcHelpCardBg = Color(0xFF0E1C2E)
+val GcHelpCardBorder = Color(0xFF1C3554)
 val GcHelpCardTitle = Color(0xFF72A9F5)
 val GcHelpCardBody = Color(0xFFBFD0E6)
 
 // Status Colors
-val GcStatusActive = Color(0xFF3DDB85)
-val GcStatusExpiring = Color(0xFFF5A623)
-val GcStatusExpired = Color(0xFFF25F5C)
+val GcStatusActive = Color(0xFF8CFF1A)
+val GcStatusExpiring = Color(0xFFF59224)
+val GcStatusExpired = Color(0xFFFF5B64)
 
 // Text Colors (Dark)
-val GcTextPrimaryDark = Color(0xFFF4F5EE)
-val GcTextSecondaryDark = Color(0xFF9EA293)
-val GcTextMutedDark = Color(0xFF7A7F70)
-val GcSwitchTrackOffDark = Color(0xFF2B2E24)
-val GcSwitchThumbOffDark = Color(0xFF6B7060)
+val GcTextPrimaryDark = Color(0xFFF7FAF4)
+val GcTextSecondaryDark = Color(0xFFA0AB97)
+val GcTextMutedDark = Color(0xFF707B68)
+val GcSwitchTrackOffDark = Color(0xFF252D20)
+val GcSwitchThumbOffDark = Color(0xFF6E7767)
 
 // Optional Light Theme Tokens
-val GcBackgroundLight = Color(0xFFF5F6F0)
+val GcBackgroundLight = Color(0xFFEEF2EB)
 val GcHeroSurfaceLight = Color(0xFFFFFFFF)
 val GcCardLight = Color(0xFFFFFFFF)
-val GcBorderLight = Color(0xFFDCE0CF)
-val GcTextPrimaryLight = Color(0xFF12140C)
-val GcTextSecondaryLight = Color(0xFF565B4A)
-val GcOlivePillLight = Color(0xFFE7F0C2)
+val GcBorderLight = Color(0xFFD2DCC9)
+val GcTextPrimaryLight = Color(0xFF10170D)
+val GcTextSecondaryLight = Color(0xFF4C5644)
+val GcOlivePillLight = Color(0xFFDFF4C4)
 
 // Extra accent options for Appearance & colour
 val AccentOptions = listOf(
-    "Lime" to Color(0xFFD8F443),
+    "Lime" to Color(0xFF8CFF1A),
+    "Orange" to Color(0xFFE86F3A),
     "Mint" to Color(0xFF42F5B3),
     "Sky" to Color(0xFF5CC4FF),
-    "Amber" to Color(0xFFFFCA42),
-    "Coral" to Color(0xFFFF7A66)
+    "Amber" to Color(0xFFFFCA42)
 )

@@ -27,14 +27,18 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.auth.OwnerPinManager
 import com.example.data.local.MemberEntity
 import com.example.ui.components.AddMemberSheet
+import com.example.ui.components.GcDashboardSidebar
 import com.example.ui.components.GcOutlinedTextField
 import com.example.ui.components.LimePrimaryButton
 import com.example.ui.components.RecordPaymentSheet
 import com.example.ui.screens.*
+import com.example.ui.theme.GcLime
+import com.example.ui.theme.GcOnLime
 import com.example.ui.theme.GcTheme
 import com.example.ui.theme.GymChiefTheme
 import com.example.util.PeriodFilter
 import com.example.viewmodel.GymChiefViewModel
+import com.example.viewmodel.MemberStatusFilter
 import com.example.viewmodel.PtFilter
 import kotlinx.coroutines.launch
 
@@ -45,8 +49,8 @@ enum class GcTab(
 ) {
     HOME("Home", Icons.Rounded.Home, Icons.Outlined.Home),
     MEMBERS("Members", Icons.Rounded.Groups, Icons.Outlined.Groups),
-    MONEY("Money", Icons.Rounded.Payments, Icons.Outlined.Payments),
-    MORE("More", Icons.Rounded.Menu, Icons.Outlined.Menu)
+    MONEY("Money", Icons.Rounded.AccountBalanceWallet, Icons.Outlined.AccountBalanceWallet),
+    MORE("Settings", Icons.Rounded.Settings, Icons.Outlined.Settings)
 }
 
 @Composable
@@ -203,51 +207,56 @@ fun GymChiefApp(
                 else -> { subRoute = null }
             }
         } else {
-            Scaffold(
-                containerColor = c.background,
-                contentWindowInsets = WindowInsets(0, 0, 0, 0),
-                bottomBar = {
-                    GymChiefBottomBar(
-                        current = currentTab,
-                        onSelect = { currentTab = it }
-                    )
+            val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                val showPermanentSidebar = maxWidth >= 840.dp
+                val selectTabAction: (GcTab) -> Unit = { tab ->
+                    currentTab = tab
+                    scope.launch { drawerState.close() }
                 }
-            ) { innerPadding ->
-                Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
-                    when (currentTab) {
-                        GcTab.HOME -> GcHomeScreen(
-                            profile = profile,
-                            stats = stats,
-                            members = members,
-                            amountsRevealed = amountsRevealed,
-                            onToggleReveal = vm::toggleAmountsRevealed,
-                            onRecordPayment = { paymentTargetMember = null; showRecordPaymentSheet = true },
-                            onAddMember = { editingMember = null; showAddMemberSheet = true },
-                            onImportMembers = { subRoute = MoreRoute.IMPORT_MEMBERS },
-                            onLoadSampleMembers = {
-                                vm.loadSampleMembers()
-                                Toast.makeText(context, "Loaded sample members", Toast.LENGTH_SHORT).show()
-                            },
-                            onClearSampleMembers = {
-                                vm.clearSampleMembers()
-                                Toast.makeText(context, "Sample members removed", Toast.LENGTH_SHORT).show()
-                            },
-                            onHideSetupHelp = vm::hideSetupHelpCard,
-                            onSetMonthlyGoal = { goal -> vm.saveProfile(profile.copy(monthlyGoal = goal)) },
-                            onOpenTodayReport = {
-                                vm.setMoneyPeriod(PeriodFilter.TODAY)
-                                subRoute = "reports"
-                            },
-                            onOpenDues = { subRoute = MoreRoute.DUES },
-                            onOpenPt = {
-                                vm.setPtFilter(PtFilter.WITH_PT)
-                                currentTab = GcTab.MEMBERS
-                            },
-                            onOpenSearch = { currentTab = GcTab.MEMBERS },
-                            onOpenNotifications = { subRoute = MoreRoute.REMINDERS },
-                            onOpenGuide = { subRoute = MoreRoute.USER_GUIDE },
-                            onOpenProfile = { subRoute = MoreRoute.PROFILE }
-                        )
+
+                val appScaffold: @Composable () -> Unit = {
+                    Scaffold(
+                        containerColor = c.background,
+                        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                        bottomBar = {
+                            if (!showPermanentSidebar) {
+                                GymChiefBottomBar(
+                                    current = currentTab,
+                                    onSelect = { currentTab = it }
+                                )
+                            }
+                        }
+                    ) { innerPadding ->
+                        Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+                            when (currentTab) {
+                                GcTab.HOME -> GcHomeScreen(
+                                    profile = profile,
+                                    stats = stats,
+                                    members = members,
+                                    payments = payments,
+                                    amountsRevealed = amountsRevealed,
+                                    onToggleReveal = vm::toggleAmountsRevealed,
+                                    onOpenMenu = { scope.launch { drawerState.open() } },
+                                    onRecordPayment = { paymentTargetMember = null; showRecordPaymentSheet = true },
+                                    onAddMember = { editingMember = null; showAddMemberSheet = true },
+                                    onOpenMembersAll = {
+                                        vm.setMemberStatusFilter(MemberStatusFilter.ALL)
+                                        currentTab = GcTab.MEMBERS
+                                    },
+                                    onOpenMembersExpiring = {
+                                        vm.setMemberStatusFilter(MemberStatusFilter.EXPIRING)
+                                        currentTab = GcTab.MEMBERS
+                                    },
+                                    onOpenDues = { subRoute = MoreRoute.DUES },
+                                    onOpenMoney = { currentTab = GcTab.MONEY },
+                                    onOpenReminders = { subRoute = MoreRoute.REMINDERS },
+                                    onOpenBackup = { subRoute = MoreRoute.BACKUP },
+                                    onOpenProfile = { subRoute = MoreRoute.PROFILE },
+                                    onToggleWaAuto = { enabled ->
+                                        vm.saveProfile(profile.copy(notifyExpiring = enabled, notifyDues = enabled))
+                                    }
+                                )
                         GcTab.MEMBERS -> GcMembersScreen(
                             profile = profile,
                             members = members,
@@ -288,6 +297,30 @@ fun GymChiefApp(
                             onNavigate = { route -> subRoute = route },
                             onLockApp = { isLocked = true }
                         )
+                            }
+                        }
+                    }
+                }
+
+                if (showPermanentSidebar) {
+                    Row(modifier = Modifier.fillMaxSize().background(c.background)) {
+                        GcDashboardSidebar(currentTab = currentTab, onSelectTab = selectTabAction)
+                        Box(modifier = Modifier.weight(1f).fillMaxHeight()) { appScaffold() }
+                    }
+                } else {
+                    ModalNavigationDrawer(
+                        drawerState = drawerState,
+                        drawerContent = {
+                            ModalDrawerSheet(
+                                drawerContainerColor = Color(0xFF050805),
+                                drawerContentColor = Color.White,
+                                modifier = Modifier.width(248.dp)
+                            ) {
+                                GcDashboardSidebar(currentTab = currentTab, onSelectTab = selectTabAction)
+                            }
+                        }
+                    ) {
+                        appScaffold()
                     }
                 }
             }
@@ -371,13 +404,13 @@ private fun GymChiefBottomBar(
                             modifier = Modifier
                                 .size(width = 58.dp, height = 30.dp)
                                 .clip(RoundedCornerShape(15.dp))
-                                .background(if (selected) c.olivePill else Color.Transparent),
+                                .background(if (selected) GcLime else Color.Transparent),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
                                 contentDescription = tab.label,
-                                tint = if (selected) c.accent else c.textSecondary,
+                                tint = if (selected) GcOnLime else c.textSecondary,
                                 modifier = Modifier.size(22.dp)
                             )
                         }

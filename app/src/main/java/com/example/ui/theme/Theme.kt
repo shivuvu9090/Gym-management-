@@ -99,11 +99,7 @@ fun GymChiefTheme(
     accentName: String = "Lime",
     content: @Composable () -> Unit
 ) {
-    val useDark = when (themeMode) {
-        "light" -> false
-        "system" -> isSystemInDarkTheme()
-        else -> true
-    }
+    val useDark = themeMode != "light"
     val accent = AccentOptions.firstOrNull { it.first.equals(accentName, ignoreCase = true) }?.second ?: GcLime
     val onAccent = if (accent.luminance() > 0.4f) Color(0xFF101207) else Color.White
 
