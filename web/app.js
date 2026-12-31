@@ -27,14 +27,18 @@
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return base;
       const p = JSON.parse(raw);
+      const savedProfile = p.profile || {};
+      const applyNeonUpgrade = !savedProfile.neonV1Applied && savedProfile.accent === '#E86F3A';
       return {
         ...base,
         ...p,
         profile: {
           ...base.profile,
-          ...(p.profile || {}),
-          waCloud: { ...base.profile.waCloud, ...(p.profile?.waCloud || {}) },
-          waSentLog: p.profile?.waSentLog || {}
+          ...savedProfile,
+          accent: applyNeonUpgrade ? '#8CFF1A' : (savedProfile.accent || base.profile.accent),
+          neonV1Applied: true,
+          waCloud: { ...base.profile.waCloud, ...(savedProfile.waCloud || {}) },
+          waSentLog: savedProfile.waSentLog || {}
         },
         plans: Array.isArray(p.plans) && p.plans.length ? p.plans : base.plans,
         groups: Array.isArray(p.groups) && p.groups.length ? p.groups : base.groups,
@@ -176,7 +180,7 @@
     document.documentElement.style.setProperty('--accent', accObj.hex);
     document.documentElement.style.setProperty('--accent-pressed', accObj.pressed);
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', theme === 'light' ? '#EAE7E1' : '#0D0C0B');
+    if (meta) meta.setAttribute('content', theme === 'light' ? '#EEF2EB' : '#040604');
   }
 
   function openModal(html) {
@@ -262,11 +266,41 @@
       });
       const topEntry = Object.entries(planTotals).sort((a, b) => b[1] - a[1])[0];
       const topContributor = topEntry ? topEntry[0] : 'Gym Revenue';
+      const membersThisMonth = state.members.filter((m) => m.startDate && isThisMonth(m.startDate)).length;
+
+      // Build live Recent Activity feed from real Payments, Upcoming Expiries & New Members
+      const activities = [];
+      state.payments.slice(0, 3).forEach((p) => {
+        activities.push({
+          kind: 'payment',
+          ts: Number(p.date) || Date.now(),
+          title: 'Payment Received',
+          sub: `${p.memberName || 'Member'} · ${fmtMoney(p.amount)}`
+        });
+      });
+      expiringMembers.slice(0, 2).forEach((em) => {
+        activities.push({
+          kind: 'expiry',
+          ts: (Number(em.expiryDate) || Date.now()) - 1000,
+          title: 'Membership Expiry',
+          sub: `${em.fullName} · ${fmtDate(em.expiryDate)}`
+        });
+      });
+      state.members.slice(0, 2).forEach((nm) => {
+        activities.push({
+          kind: 'member',
+          ts: Number(nm.startDate) || Date.now(),
+          title: 'New Member Added',
+          sub: nm.fullName
+        });
+      });
+      activities.sort((a, b) => b.ts - a.ts);
 
       return {
         totalCollected, monthRev, monthExp, goal, pct, activeCount, activePct,
         expiringMembers, duesMembers, duesTotal, ptCount, hasSample,
-        waQueueCount: waQueueSet.size, winDays, lastPayment, monthlySeries, trendPct, topContributor
+        waQueueCount: waQueueSet.size, winDays, lastPayment, monthlySeries, trendPct, prevRev,
+        topContributor, membersThisMonth, recentActivities: activities.slice(0, 3)
       };
     });
   }
@@ -343,355 +377,250 @@
     return d;
   }
 
+  function fmtActivityTime(ts) {
+    if (!ts) return '';
+    const d = new Date(ts);
+    const now = new Date();
+    const sameDay = d.toDateString() === now.toDateString();
+    const yest = new Date(now.getTime() - DAY_MS).toDateString() === d.toDateString();
+    const timeStr = d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
+    if (sameDay) return `Today, ${timeStr}`;
+    if (yest) return `Yesterday, ${timeStr}`;
+    return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
+  }
+
   function renderTopbar() {
     const titleEl = document.getElementById('topbarTitle');
     const subEl = document.getElementById('topbarSub');
     const actEl = document.getElementById('topbarActions');
-    const rolePill = `<span class="role-badge ${isOwner() ? '' : 'staff'}">${isOwner() ? 'Owner' : 'Staff'}</span>`;
+
+    const crownSvg = '<svg width="14" height="12" viewBox="0 0 24 20" fill="currentColor" aria-hidden="true"><path d="M2 16L1 5l6 4 5-7 5 7 6-4-1 11H2zm1 2h18v2H3v-2z"/></svg>';
+    const userSvg = '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="8.5" r="4"/><path d="M4.5 20c.9-4 3.8-6 7.5-6s6.6 2 7.5 6H4.5z"/></svg>';
+    const ownerBadge = `<button class="owner-pill ${isOwner() ? '' : 'staff'}" id="topRoleBtn" type="button" aria-label="Role and security">${crownSvg}<span>${isOwner() ? 'OWNER ONLY' : 'STAFF MODE'}</span></button>`;
+    const avatarBtn = `<button class="avatar-circle-btn" id="topProfileBtn" type="button" aria-label="Gym profile">${userSvg}</button>`;
 
     if (activeTab === 'home') {
-      titleEl.textContent = 'My Dashboard';
-      subEl.textContent = `${state.profile.gymName || 'GymChief'} · Auto WA & Fast PWA`;
-      actEl.innerHTML = `${rolePill}<button class="icon-btn" id="toggleHideBtn" type="button" aria-label="Toggle privacy">${state.profile.hideAmounts ? svgIcon('eyeOff') : svgIcon('eye')}</button>`;
-      document.getElementById('toggleHideBtn').onclick = () => {
-        if (!requireOwner('viewing amounts')) return;
-        state.profile.hideAmounts = !state.profile.hideAmounts;
-        saveState('silent');
-        render();
-      };
+      titleEl.textContent = 'Dashboard';
+      subEl.textContent = isOwner() ? 'Welcome back, Owner!' : 'Welcome back, Staff!';
     } else if (activeTab === 'members') {
       titleEl.textContent = 'Members';
       subEl.textContent = `${state.members.length} total members`;
-      actEl.innerHTML = rolePill;
     } else if (activeTab === 'money') {
       titleEl.textContent = 'Money';
       subEl.textContent = isOwner() ? 'Payments, dues & expenses' : 'Staff view · Record payments';
-      actEl.innerHTML = isOwner() ? `<button class="link-btn" id="topReportsBtn" type="button">Reports</button>` : rolePill;
-      const rb = document.getElementById('topReportsBtn');
-      if (rb) rb.onclick = moreModals.openReportsModal;
     } else {
-      titleEl.textContent = 'More';
-      subEl.textContent = 'All features, WhatsApp API & RBAC';
-      actEl.innerHTML = rolePill;
+      titleEl.textContent = 'Settings';
+      subEl.textContent = `${state.profile.gymName || 'GymChief'} · WhatsApp API & Backup`;
     }
+    actEl.innerHTML = `${ownerBadge}${avatarBtn}`;
+    document.getElementById('topRoleBtn').onclick = () => {
+      if (hasOwnerPin() || hasStaffPin()) showLockScreen();
+      else if (isOwner()) openPinModal();
+      else showToast('PIN not set yet');
+    };
+    document.getElementById('topProfileBtn').onclick = () => {
+      if (isOwner()) openProfileModal();
+      else showToast('Owner role required to edit gym profile');
+    };
   }
 
   function renderHome() {
-    const m = getHomeMetrics();
     const {
-      totalCollected, monthRev, monthExp, goal, pct, activeCount, activePct,
-      expiringMembers, duesMembers, duesTotal, ptCount, hasSample,
-      waQueueCount, winDays, lastPayment, monthlySeries, trendPct, topContributor
-    } = m;
+      totalCollected, monthRev, expiringMembers, duesMembers, duesTotal,
+      winDays, trendPct, prevRev, membersThisMonth, recentActivities
+    } = getHomeMetrics();
 
-    const cloudOn = !!(state.profile.waCloud?.enabled && (state.profile.waCloud?.serverProxyUrl || (state.profile.waCloud?.phoneNumberId && state.profile.waCloud?.accessToken)));
+    const waEnabled = !!state.profile.waCloud?.enabled;
+    const cloudConfigured = !!(state.profile.waCloud?.serverProxyUrl || (state.profile.waCloud?.phoneNumberId && state.profile.waCloud?.accessToken));
+    const waActiveBanner = waEnabled && cloudConfigured;
 
-    // Build pure-SVG dual-curve chart geometry (zero external libraries!)
-    const W = 540, H = 164, padX = 28, padTop = 26, padBot = 30;
-    const series = chartRange === '3m' ? monthlySeries.slice(-3) : monthlySeries;
-    const maxVal = Math.max(1000, ...series.map((s) => Math.max(s.rev, s.exp)));
-    const safeIdx = Math.min(series.length - 1, Math.max(0, chartSelectedIdx));
-    const revPts = series.map((s, i) => ({
-      x: padX + (series.length === 1 ? (W - padX * 2) / 2 : (i / (series.length - 1)) * (W - padX * 2)),
-      y: padTop + (1 - (isOwner() ? s.rev / maxVal : 0.25)) * (H - padTop - padBot)
-    }));
-    const expPts = series.map((s, i) => ({
-      x: revPts[i].x,
-      y: padTop + (1 - (isOwner() ? s.exp / maxVal : 0.12)) * (H - padTop - padBot)
-    }));
-    const revPath = buildSmoothPath(revPts);
-    const expPath = buildSmoothPath(expPts);
-    const selPt = revPts[safeIdx] || revPts[revPts.length - 1];
-    const selData = series[safeIdx] || series[series.length - 1];
-    const tipLeftPct = selPt ? Math.min(86, Math.max(14, (selPt.x / W) * 100)) : 50;
-    const tipTopPct = selPt ? Math.max(12, ((selPt.y - 6) / H) * 100) : 30;
-
-    // Mini 3-bar chart for last 3 months
-    const last3 = monthlySeries.slice(-3);
-    const max3 = Math.max(1000, ...last3.map((x) => x.rev));
+    const checkSvg = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+    const calSmallSvg = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>';
+    const waSolidSvg = '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2 22l5.25-1.38a9.86 9.86 0 0 0 4.79 1.22h.01c5.46 0 9.91-4.45 9.91-9.91S17.5 2 12.04 2zm5.79 14.13c-.24.67-1.42 1.28-1.95 1.36-.5.08-1.13.11-1.82-.11-.42-.13-.96-.31-1.65-.61-2.9-1.25-4.79-4.17-4.94-4.37-.14-.19-1.18-1.57-1.18-3 0-1.42.75-2.12 1.01-2.41.27-.29.58-.36.77-.36.19 0 .39 0 .56.01.18.01.42-.07.66.5.24.58.82 2 .89 2.15.07.14.12.31.02.5-.1.19-.14.31-.29.48-.14.17-.3.38-.43.51-.14.14-.29.3-.12.59.17.29.75 1.24 1.61 2 1.11.99 2.04 1.29 2.33 1.44.29.14.46.12.63-.07.17-.19.72-.84.91-1.13.19-.29.39-.24.65-.14.27.1 1.69.8 1.98.94.29.14.48.22.55.34.07.12.07.7-.17 1.37z"/></svg>';
 
     const html = `
-      <div class="dash-grid">
-        <!-- LEFT ANALYTICS COLUMN -->
-        <div class="dash-left-col">
-          <!-- Top KPI Strip (1 wide frosted glass card with 3 circular icon badges) -->
-          <section class="kpi-strip">
-            <button class="kpi-item" data-jump="all" type="button">
-              <div class="kpi-icon-circle"><span class="kpi-icon-inner">₹</span></div>
-              <div style="min-width:0">
-                <div class="kpi-label">Total Collected</div>
-                <div class="kpi-value">${esc(fmtMoney(totalCollected))}</div>
-              </div>
-            </button>
-            <button class="kpi-item" id="kpiMonthBtn" type="button">
-              <div class="kpi-icon-circle">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="6" width="18" height="12" rx="2.5"/><path d="M16 12h2"/></svg>
-              </div>
-              <div style="min-width:0">
-                <div class="kpi-label">This Month</div>
-                <div class="kpi-value">${esc(fmtMoney(monthRev))}</div>
-              </div>
-            </button>
-            <button class="kpi-item" id="kpiExpBtn" type="button">
-              <div class="kpi-icon-circle">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg>
-              </div>
-              <div style="min-width:0">
-                <div class="kpi-label">Expenses</div>
-                <div class="kpi-value">${esc(fmtMoney(monthExp))}</div>
-              </div>
-            </button>
-          </section>
+      <!-- Row 1: 2 Large Primary KPI Cards (Total Members & Total Collection) -->
+      <section class="kpi-row-2 fade-in-up">
+        <button class="gc-glass kpi-big-card green" data-jump="all" type="button">
+          <div class="kpi-ring green">
+            <svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <circle cx="12" cy="7.5" r="3.2"/>
+              <path d="M6.8 18.8c.5-3 2.5-4.6 5.2-4.6s4.7 1.6 5.2 4.6H6.8z"/>
+              <circle cx="5.2" cy="9.5" r="2.2"/>
+              <path d="M1.8 18.2c.3-2 1.5-3.2 3.3-3.4-.5.9-.8 2-.9 3.4H1.8z"/>
+              <circle cx="18.8" cy="9.5" r="2.2"/>
+              <path d="M19.8 18.2c-.1-1.4-.4-2.5-.9-3.4 1.8.2 3 1.4 3.3 3.4h-2.4z"/>
+            </svg>
+          </div>
+          <div style="min-width:0">
+            <div class="kpi-big-label">Total Members</div>
+            <div class="kpi-big-val">${state.members.length}</div>
+            <div class="kpi-big-sub">&uarr; +${membersThisMonth} this month</div>
+          </div>
+        </button>
 
-          <!-- Statistic Section with Dual-Curve SVG Chart -->
-          <section>
-            <div class="dash-heading-row" style="margin-bottom:10px">
-              <h2 class="dash-h2">Statistic</h2>
-              <button class="pill-select" id="chartRangeBtn" type="button">
-                <span>${chartRange === '6m' ? '6 Months' : '3 Months'}</span>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
-              </button>
+        <button class="gc-glass kpi-big-card orange" id="kpiCollCard" type="button">
+          <div class="kpi-ring orange">
+            <svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <ellipse cx="12" cy="6.5" rx="7.5" ry="3"/>
+              <path d="M4.5 9.2v3c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3v-3c-1.5 1.3-4.3 2.1-7.5 2.1s-6-.8-7.5-2.1z"/>
+              <path d="M4.5 14.2v3c0 1.66 3.36 3 7.5 3s7.5-1.34 7.5-3v-3c-1.5 1.3-4.3 2.1-7.5 2.1s-6-.8-7.5-2.1z"/>
+            </svg>
+          </div>
+          <div style="min-width:0">
+            <div class="kpi-big-label">Total Collection</div>
+            <div class="kpi-big-val">${esc(fmtMoney(totalCollected))}</div>
+            <div class="kpi-big-sub">${prevRev > 0 ? `${trendPct >= 0 ? '&uarr;' : '&darr;'} ${trendPct >= 0 ? '+' : ''}${trendPct}% this month` : `&uarr; ${esc(fmtMoney(monthRev))} this month`}</div>
+          </div>
+        </button>
+      </section>
+
+      <!-- Row 2: 2 Alert Cards (Pending Fees & Upcoming Expiry) -->
+      <section class="alert-row-2 fade-in-up" style="animation-delay:0.04s">
+        <div class="gc-glass alert-card red">
+          <div class="alert-ico-circle red">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.5v6l4 2.5"/></svg>
+          </div>
+          <div style="min-width:0">
+            <div class="alert-title">Pending Fees</div>
+            <div class="alert-val red">${esc(fmtMoney(duesTotal))}</div>
+          </div>
+          <button class="pill-action red" data-jump="dues" type="button">View Details &rarr;</button>
+        </div>
+
+        <div class="gc-glass alert-card purple">
+          <div class="alert-ico-circle purple">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 2a1 1 0 0 1 1 1v1h8V3a1 1 0 1 1 2 0v1h1.5A2.5 2.5 0 0 1 22 6.5v13A2.5 2.5 0 0 1 19.5 22h-15A2.5 2.5 0 0 1 2 19.5v-13A2.5 2.5 0 0 1 4.5 4H6V3a1 1 0 0 1 1-1zm12.5 7h-15v10.5c0 .28.22.5.5.5h14a.5.5 0 0 0 .5-.5V9zM7 11.5h2.5V14H7v-2.5zm4 0h2.5V14H11v-2.5zm4 0h2.5V14H15v-2.5zm-8 4h2.5V18H7v-2.5zm4 0h2.5V18H11v-2.5z"/></svg>
+          </div>
+          <div style="min-width:0">
+            <div class="alert-title">Upcoming Expiry</div>
+            <div class="alert-val white">${expiringMembers.length} ${expiringMembers.length === 1 ? 'Member' : 'Members'}</div>
+          </div>
+          <button class="pill-action purple" data-jump="expiring" type="button">View List &rarr;</button>
+        </div>
+      </section>
+
+      <!-- Row 3: 4 Vibrant Gradient Shortcut Cards -->
+      <section class="shortcut-grid-4 fade-in-up" style="animation-delay:0.08s">
+        <button class="gc-glass shortcut-card sc-green" id="scAddMember" type="button">
+          <svg width="38" height="38" viewBox="0 0 24 24" fill="#9CFF28" aria-hidden="true"><circle cx="9.5" cy="7.5" r="3.8"/><path d="M2.5 19.5c.6-3.7 3.2-5.7 7-5.7s6.4 2 7 5.7H2.5z"/><path d="M19 8v6M16 11h6" stroke="#9CFF28" stroke-width="2.7" stroke-linecap="round"/></svg>
+          <span>Add<br/>Member</span>
+          <span class="sc-arrow">&rarr;</span>
+        </button>
+
+        <button class="gc-glass shortcut-card sc-orange" id="scAddFees" type="button">
+          <svg width="38" height="38" viewBox="0 0 24 24" fill="#FFA22B" aria-hidden="true"><path d="M4 6a2.5 2.5 0 0 1 2.5-2.5h11a1.5 1.5 0 0 1 0 3H6.5a.8.8 0 0 0 0 1.6h13A2.5 2.5 0 0 1 22 10.6v7.9a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 4 18.5V6zm13.2 7a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z"/></svg>
+          <span>Add<br/>Fees</span>
+          <span class="sc-arrow">&rarr;</span>
+        </button>
+
+        <button class="gc-glass shortcut-card sc-olive" id="scMembers" type="button">
+          <svg width="40" height="38" viewBox="0 0 24 24" fill="#9CFF28" aria-hidden="true">
+            <circle cx="12" cy="7.5" r="3.2"/>
+            <path d="M6.8 18.8c.5-3 2.5-4.6 5.2-4.6s4.7 1.6 5.2 4.6H6.8z"/>
+            <circle cx="5.2" cy="9.5" r="2.2"/>
+            <path d="M1.8 18.2c.3-2 1.5-3.2 3.3-3.4-.5.9-.8 2-.9 3.4H1.8z"/>
+            <circle cx="18.8" cy="9.5" r="2.2"/>
+            <path d="M19.8 18.2c-.1-1.4-.4-2.5-.9-3.4 1.8.2 3 1.4 3.3 3.4h-2.4z"/>
+          </svg>
+          <span>Members</span>
+          <span class="sc-arrow">&rarr;</span>
+        </button>
+
+        <button class="gc-glass shortcut-card sc-purple" id="scWaRem" type="button">
+          <span style="width:44px;height:44px;border-radius:50%;background:#25D366;color:#FFF;display:inline-flex;align-items:center;justify-content:center;box-shadow:0 4px 16px rgba(37,211,102,0.46)">${waSolidSvg}</span>
+          <span>WhatsApp<br/>Reminders</span>
+          <span class="sc-arrow">&rarr;</span>
+        </button>
+      </section>
+
+      <!-- Row 4: Recent Activity & WhatsApp Automation Split Panels -->
+      <section class="bottom-split fade-in-up" style="animation-delay:0.12s">
+        <!-- Left: Recent Activity (100% live from real records) -->
+        <div class="gc-glass panel-box">
+          <div class="panel-head">
+            <div class="panel-title">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="var(--accent)" aria-hidden="true"><rect x="3" y="12" width="4.5" height="9" rx="1.5"/><rect x="9.75" y="7" width="4.5" height="14" rx="1.5"/><rect x="16.5" y="3" width="4.5" height="18" rx="1.5"/></svg>
+              <span>Recent Activity</span>
             </div>
-            <div class="stat-chart-card">
-              <div class="stat-chart-head">
-                <div style="min-width:0">
-                  <div style="font-size:15px;font-weight:600">Top Contributor</div>
-                  <div class="c-muted" style="font-size:12px;margin-top:3px">${esc(topContributor)} · Revenue &amp; Expenses</div>
-                </div>
-                <div class="chart-legend">
-                  <div class="legend-row"><span>Revenue</span><span class="legend-dot" style="background:var(--accent)"></span></div>
-                  <div class="legend-row"><span>Active (${activeCount})</span><span class="legend-dot" style="background:var(--lime)"></span></div>
-                  <div class="legend-row"><span>Expenses</span><span class="legend-dot" style="background:#FFFFFF"></span></div>
-                </div>
-              </div>
-              <div class="svg-chart-wrap">
-                ${selPt && selData ? `
-                  <div class="chart-tooltip" style="left:${tipLeftPct}%;top:${tipTopPct}%">
-                    <span>${esc(selData.label)}</span>
-                    <strong>${esc(fmtMoney(selData.rev))}</strong>
-                  </div>
-                ` : ''}
-                <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Revenue and expenses chart">
-                  <defs>
-                    <filter id="gcGlow" x="-20%" y="-20%" width="140%" height="140%">
-                      <feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#E86F3A" flood-opacity="0.45"/>
-                    </filter>
-                  </defs>
-                  <path d="${expPath}" fill="none" stroke="rgba(255,255,255,0.88)" stroke-width="2.2" stroke-linecap="round"/>
-                  <path d="${revPath}" fill="none" stroke="var(--accent)" stroke-width="4.2" stroke-linecap="round" filter="url(#gcGlow)"/>
-                  ${selPt ? `
-                    <line x1="${selPt.x.toFixed(1)}" y1="${selPt.y.toFixed(1)}" x2="${selPt.x.toFixed(1)}" y2="${H - padBot}" stroke="rgba(255,255,255,0.28)" stroke-dasharray="3 4"/>
-                    <circle cx="${selPt.x.toFixed(1)}" cy="${selPt.y.toFixed(1)}" r="6" fill="var(--accent)" stroke="#FFFFFF" stroke-width="2.5"/>
-                  ` : ''}
-                  ${series.map((s, i) => `
-                    <text x="${revPts[i].x.toFixed(1)}" y="${H - 8}" text-anchor="middle" class="chart-month-btn ${i === safeIdx ? 'active' : ''}" data-chart-idx="${i}">${esc(s.label)}</text>
-                  `).join('')}
-                </svg>
-              </div>
+            <button class="link-btn" id="viewAllActBtn" type="button" style="padding:4px 0">View All &rarr;</button>
+          </div>
+          ${recentActivities.length === 0 ? `
+            <div style="text-align:center;padding:18px 8px">
+              <div class="c-muted" style="font-size:13px;margin-bottom:10px">No activity yet. Add your first member or payment to see live activity here.</div>
+              <button class="btn-secondary" id="actAddBtn" type="button">+ Add Member</button>
             </div>
-          </section>
+          ` : recentActivities.map((a) => `
+            <div class="act-row">
+              <div class="act-ico ${a.kind === 'expiry' ? 'teal' : 'green'}">${a.kind === 'expiry' ? calSmallSvg : checkSvg}</div>
+              <div class="act-info">
+                <div class="act-name">${esc(a.title)}</div>
+                <div class="act-sub">${esc(a.sub)}</div>
+              </div>
+              <span class="act-time">${esc(fmtActivityTime(a.ts))}</span>
+            </div>
+          `).join('')}
+        </div>
 
-          <!-- Goals & Other Metrics Row -->
-          <div class="dash-bottom-grid">
-            <section>
-              <div class="dash-heading-row" style="margin-bottom:10px">
-                <h2 class="dash-h2">Goals</h2>
-                ${isOwner() ? `<button class="link-btn" style="padding:4px 0;color:var(--muted)" id="editGoalBtn" type="button">Edit Goal +</button>` : ''}
-              </div>
-              <div class="goals-pair">
-                <button class="goal-card" id="goalCardRev" type="button">
-                  <div class="goal-pct">${isOwner() && !state.profile.hideAmounts ? `${pct}%` : '••%'}</div>
-                  <div>
-                    <div class="progress-track"><div class="progress-fill" style="width:${isOwner() ? pct : 0}%"></div></div>
-                    <div class="goal-label">Monthly Goal</div>
-                  </div>
-                </button>
-                <button class="goal-card" data-jump="active" type="button">
-                  <div class="goal-pct">${activePct}%</div>
-                  <div>
-                    <div class="progress-track"><div class="progress-fill" style="width:${activePct}%"></div></div>
-                    <div class="goal-label">Active Members</div>
-                  </div>
-                </button>
-              </div>
-            </section>
-
-            <section>
-              <div class="dash-heading-row" style="margin-bottom:10px">
-                <h2 class="dash-h2">Other Stats</h2>
-              </div>
-              <div class="mini-bar-card">
-                <div style="min-width:0">
-                  <div class="c-muted" style="font-size:12px">Monthly Revenue</div>
-                  <div style="font-size:21px;font-weight:700;margin-top:4px;letter-spacing:-0.02em">${esc(fmtMoney(monthRev))}</div>
-                  <span class="trend-pill ${trendPct < 0 ? 'down' : ''}">${trendPct < 0 ? '↓' : '↑'} ${Math.abs(trendPct)}%</span>
-                </div>
-                <div class="mini-bars" aria-hidden="true">
-                  ${last3.map((b) => {
-                    const hPct = Math.max(12, Math.round((b.rev / max3) * 100));
-                    return `<div class="mini-bar-col"><div class="mini-bar-fill" style="height:${isOwner() ? hPct : 30}%"></div><span class="mini-bar-lbl">${esc(b.label)}</span></div>`;
-                  }).join('')}
-                </div>
-              </div>
-            </section>
+        <!-- Right: WhatsApp Automation Status Panel with working toggle & full API setup -->
+        <div class="gc-glass panel-box">
+          <div class="panel-head">
+            <div class="panel-title">
+              <span class="wa-ico-badge">${waSolidSvg}</span>
+              <span>WhatsApp Automation</span>
+            </div>
+            <button class="ios-toggle ${waEnabled ? 'on' : ''}" id="waAutoToggle" type="button" role="switch" aria-checked="${waEnabled ? 'true' : 'false'}" aria-label="Toggle WhatsApp Automation"></button>
           </div>
 
-          <!-- WhatsApp 7-Day Automation Banner or Empty Demo Prompt -->
-          ${state.members.length === 0 ? `
-            <section class="empty-state">
-              <h3>Ready for a live demo?</h3>
-              <p>Add your first gym member or load 5 sample members in 1 tap.</p>
-              <div class="btn-row" style="justify-content:center">
-                <button class="btn-primary" id="sampleBtn" type="button">Load sample members</button>
-                <button class="btn-secondary" id="emptyAddBtn" type="button">+ Add member</button>
-              </div>
-            </section>
-          ` : hasSample ? `
-            <div class="sample-banner">
-              <span>Viewing sample demo members</span>
-              <button class="link-btn" id="clearSampleBtn" type="button" style="padding:4px 8px">Clear samples</button>
+          <div class="wa-check-list">
+            <div class="wa-check-row">
+              <span class="wa-check-dot">${checkSvg}</span>
+              <span>Fees Due Reminder${duesMembers.length ? ` (${duesMembers.length})` : ''}</span>
             </div>
-          ` : ''}
+            <div class="wa-check-row">
+              <span class="wa-check-dot">${checkSvg}</span>
+              <span>Membership Expiry Reminder (${winDays}d)</span>
+            </div>
+          </div>
 
-          <section class="wa-auto-strip">
-            <div style="min-width:0;flex:1">
-              <div class="flex-center" style="font-weight:700;font-size:14px;gap:7px">${svgIcon('wa')}<span>WhatsApp Automation (${winDays}-Day Expiry)</span></div>
-              <div class="c-muted" style="font-size:12px;margin-top:3px">
-                ${cloudOn ? `Auto API active · ${expiringMembers.length} expiring soon` : `Paste Meta API / Server URL for auto reminders ${winDays}d before expiry`}
-              </div>
-            </div>
-            <div class="btn-row">
-              <button class="btn-wa" id="waSetupBtn" type="button">Setup API</button>
-              <button class="btn-secondary" id="openQueueBtn" type="button" style="min-height:42px">Queue (${waQueueCount})</button>
-            </div>
-          </section>
+          <button class="wa-status-box ${waActiveBanner ? '' : 'paused'}" id="waStatusSetupBtn" type="button">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" style="flex-shrink:0" aria-hidden="true"><path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z"/></svg>
+            <span>${waActiveBanner
+              ? 'Automatic WhatsApp<br/>reminders are active!'
+              : waEnabled
+                ? 'Tap to paste Meta API /<br/>Server URL &amp; test'
+                : 'Automation paused —<br/>tap to enable API setup'}</span>
+          </button>
         </div>
-
-        <!-- RIGHT PROFILE, CARD & LAST TRANSACTION COLUMN -->
-        <div class="dash-right-col">
-          <section class="profile-glass-panel">
-            <div class="profile-top-icons">
-              <button class="icon-btn" id="bellQueueBtn" type="button" aria-label="Auto WhatsApp reminder queue" title="WhatsApp Reminders (${waQueueCount})">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-                ${waQueueCount > 0 ? `<span class="notif-badge">${waQueueCount}</span>` : ''}
-              </button>
-              <button class="icon-btn" id="profileMoreWaBtn" type="button" aria-label="WhatsApp API settings" title="WhatsApp Automation Setup">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="19" r="1.7"/></svg>
-              </button>
-            </div>
-
-            <div class="profile-center">
-              <div class="profile-avatar-ring">
-                <img src="./icon-192.png" alt="GymChief Owner" loading="lazy" decoding="async" />
-              </div>
-              <span class="pro-badge">${isOwner() ? 'GymChief Pro' : 'Staff Mode'}</span>
-              <div class="profile-name">${esc(state.profile.ownerName || state.profile.gymName)}</div>
-              <div class="profile-sub-meta">${esc(state.profile.gymName)} · ${activeCount} Active · ${ptCount} PT</div>
-            </div>
-
-            <div class="quick-actions-row">
-              <button class="qa-btn" id="qaAddBtn" type="button">
-                <span class="qa-circle"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg></span>
-                <span>Add</span>
-              </button>
-              <button class="qa-btn" id="qaPayBtn" type="button">
-                <span class="qa-circle"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 7L7 17"/><path d="M17 17H7V7"/></svg></span>
-                <span>Pay</span>
-              </button>
-              <button class="qa-btn" id="qaWaBtn" type="button">
-                <span class="qa-circle">${svgIcon('wa')}</span>
-                <span>Auto WA</span>
-              </button>
-              <a class="qa-btn" href="./GymChief_Demo_Brochure.pdf" target="_blank" rel="noopener" style="text-decoration:none">
-                <span class="qa-circle">${svgIcon('pdf')}</span>
-                <span>PDF</span>
-              </a>
-            </div>
-
-            <button class="gc-glass-card" id="gcSummaryCard" type="button">
-              <div class="gc-card-top">
-                <span class="gc-card-brand">GYMCHIEF</span>
-                <span class="gc-card-chip" aria-hidden="true"></span>
-              </div>
-              <div class="gc-card-bottom">
-                <div>
-                  <div class="gc-card-label">Pending Dues (${duesMembers.length})</div>
-                  <div class="gc-card-val">${esc(fmtMoney(duesTotal))}</div>
-                </div>
-                <div class="gc-card-exp">
-                  <div class="gc-card-label">Expiring ${winDays}d</div>
-                  <div>${expiringMembers.length} members</div>
-                </div>
-              </div>
-            </button>
-          </section>
-
-          <section>
-            <div class="dash-heading-row" style="margin-bottom:10px">
-              <h3 class="dash-h3">Last Transaction</h3>
-            </div>
-            <div class="tx-card">
-              ${lastPayment ? `
-                <div class="flex-between">
-                  <div class="flex-center" style="min-width:0">
-                    <div class="avatar" style="width:38px;height:38px;font-size:14px">${esc((lastPayment.memberName || '?').charAt(0).toUpperCase())}</div>
-                    <div style="min-width:0">
-                      <div style="font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(lastPayment.memberName)}</div>
-                    </div>
-                  </div>
-                  <span class="tx-pill-amt">+${esc(fmtMoney(lastPayment.amount))}</span>
-                </div>
-                <div class="tx-meta-row">
-                  <span>${esc(fmtDate(lastPayment.date))}</span>
-                  <span>${esc(lastPayment.method || 'UPI')} · ${esc(lastPayment.receipt || 'Fee')}</span>
-                </div>
-              ` : `
-                <div class="c-muted" style="font-size:12.5px;text-align:center;padding:8px 0">No payments yet — tap <strong>Pay</strong> to record one!</div>
-              `}
-            </div>
-            <button class="see-all-btn mt-12" id="seeAllTxBtn" type="button">
-              <span>See all Transactions</span>
-              <span>→</span>
-            </button>
-          </section>
-        </div>
-      </div>
+      </section>
     `;
 
     const main = document.getElementById('mainContent');
     main.innerHTML = html;
 
-    // Bind interactive chart months & range toggle
-    main.querySelectorAll('[data-chart-idx]').forEach((el) => {
-      el.onclick = () => { chartSelectedIdx = Number(el.getAttribute('data-chart-idx')); renderHome(); };
-    });
-    document.getElementById('chartRangeBtn').onclick = () => {
-      chartRange = chartRange === '6m' ? '3m' : '6m';
-      chartSelectedIdx = chartRange === '6m' ? 5 : 2;
+    // Wire Dashboard cards & buttons
+    document.getElementById('kpiCollCard').onclick = () => switchTab('money');
+    document.getElementById('scAddMember').onclick = openAddMemberModal;
+    document.getElementById('scAddFees').onclick = () => openPaymentModal();
+    document.getElementById('scMembers').onclick = () => { memberFilter = 'all'; switchTab('members'); };
+    document.getElementById('scWaRem').onclick = moreModals.openRemindersModal;
+    document.getElementById('viewAllActBtn').onclick = () => switchTab('money');
+    const aab = document.getElementById('actAddBtn');
+    if (aab) aab.onclick = openAddMemberModal;
+
+    document.getElementById('waStatusSetupBtn').onclick = () => moreModals.openAutoWaSettingsModal('Hinglish');
+    document.getElementById('waAutoToggle').onclick = () => {
+      if (!state.profile.waCloud) state.profile.waCloud = { enabled: false, serverProxyUrl: '', phoneNumberId: '', accessToken: '', templateName: '' };
+      state.profile.waCloud.enabled = !state.profile.waCloud.enabled;
+      saveState('wa_toggle');
       renderHome();
+      if (state.profile.waCloud.enabled && !cloudConfigured) {
+        showToast('Paste your API / Server URL to finish setup');
+        moreModals.openAutoWaSettingsModal('Hinglish');
+      } else {
+        showToast(state.profile.waCloud.enabled ? 'WhatsApp Automation ON' : 'WhatsApp Automation paused');
+      }
     };
-
-    const eg = document.getElementById('editGoalBtn');
-    if (eg) eg.onclick = openGoalModal;
-    document.getElementById('goalCardRev').onclick = () => { if (isOwner()) openGoalModal(); };
-    document.getElementById('kpiMonthBtn').onclick = () => switchTab('money');
-    document.getElementById('kpiExpBtn').onclick = openExpenseModal;
-    document.getElementById('bellQueueBtn').onclick = moreModals.openRemindersModal;
-    document.getElementById('profileMoreWaBtn').onclick = () => moreModals.openAutoWaSettingsModal('Hinglish');
-    document.getElementById('waSetupBtn').onclick = () => moreModals.openAutoWaSettingsModal('Hinglish');
-    document.getElementById('openQueueBtn').onclick = moreModals.openRemindersModal;
-    document.getElementById('qaAddBtn').onclick = openAddMemberModal;
-    document.getElementById('qaPayBtn').onclick = () => openPaymentModal();
-    document.getElementById('qaWaBtn').onclick = () => moreModals.openAutoWaSettingsModal('Hinglish');
-    document.getElementById('gcSummaryCard').onclick = moreModals.openPaymentQrModal;
-    document.getElementById('seeAllTxBtn').onclick = () => switchTab('money');
-
-    const sb = document.getElementById('sampleBtn');
-    if (sb) sb.onclick = loadSampleMembers;
-    const eb = document.getElementById('emptyAddBtn');
-    if (eb) eb.onclick = openAddMemberModal;
-    const cb = document.getElementById('clearSampleBtn');
-    if (cb) cb.onclick = clearSampleMembers;
 
     main.querySelectorAll('[data-jump]').forEach((btn) => {
       btn.onclick = () => { memberFilter = btn.getAttribute('data-jump'); memberPageLimit = PAGE_SIZE; switchTab('members'); };
@@ -1407,10 +1336,17 @@
     document.getElementById('lockScreen').classList.remove('hidden');
   }
 
+  function closeDrawer() {
+    const sb = document.getElementById('sidebar');
+    const bd = document.getElementById('drawerBackdrop');
+    if (sb) sb.classList.remove('open');
+    if (bd) bd.classList.add('hidden');
+  }
+
   function switchTab(tab) {
     activeTab = tab;
-    document.querySelectorAll('.nav-item, .rail-btn[data-tab]').forEach((n) => n.classList.toggle('active', n.getAttribute('data-tab') === tab));
-    document.getElementById('fabBtn').style.display = (tab === 'home' || tab === 'members') ? 'inline-flex' : 'none';
+    document.querySelectorAll('.nav-item, .sb-item[data-tab]').forEach((n) => n.classList.toggle('active', n.getAttribute('data-tab') === tab));
+    closeDrawer();
     render();
     window.scrollTo({ top: 0, behavior: 'instant' });
   }
@@ -1423,14 +1359,24 @@
     else renderMore();
   }
 
-  document.querySelectorAll('.nav-item, .rail-btn[data-tab]').forEach((n) => { n.onclick = () => switchTab(n.getAttribute('data-tab')); });
-  const rlb = document.getElementById('railLockBtn');
-  if (rlb) rlb.onclick = () => {
-    if (hasOwnerPin() || hasStaffPin()) showLockScreen();
-    else if (isOwner()) openPinModal();
-    else showToast('PIN not set yet');
-  };
-  document.getElementById('fabBtn').onclick = openAddMemberModal;
+  document.querySelectorAll('.nav-item, .sb-item[data-tab]').forEach((n) => { n.onclick = () => switchTab(n.getAttribute('data-tab')); });
+  const menuBtn = document.getElementById('menuToggleBtn');
+  if (menuBtn) {
+    menuBtn.onclick = () => {
+      const sb = document.getElementById('sidebar');
+      const bd = document.getElementById('drawerBackdrop');
+      if (window.innerWidth >= 960) {
+        if (sb) sb.classList.toggle('collapsed');
+      } else {
+        if (sb) sb.classList.toggle('open');
+        if (bd) bd.classList.toggle('hidden', !sb?.classList.contains('open'));
+      }
+    };
+  }
+  const drawerBd = document.getElementById('drawerBackdrop');
+  if (drawerBd) drawerBd.onclick = closeDrawer;
+  const secBk = document.getElementById('secBackupBtn');
+  if (secBk) secBk.onclick = () => { if (requireOwner('backups & rollback')) openBackupModal(); };
   document.getElementById('modalBackdrop').onclick = (e) => { if (e.target.id === 'modalBackdrop') closeModal(); };
   document.getElementById('pinUnlockBtn').onclick = async () => {
     const val = document.getElementById('pinUnlockInput').value.trim();
@@ -1460,7 +1406,7 @@
   document.getElementById('pinUnlockInput').onkeydown = (e) => { if (e.key === 'Enter') document.getElementById('pinUnlockBtn').click(); };
 
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    navigator.serviceWorker.register('./sw.js?v=6').catch(() => {});
   }
 
   applyTheme();

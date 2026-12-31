@@ -1,16 +1,17 @@
-const CACHE_NAME = 'gymchief-pwa-v4';
+const CACHE_NAME = 'gymchief-pwa-v6';
 const ASSETS = [
   './',
   './index.html',
-  './styles.css',
-  './core-perf.js',
-  './data.js',
-  './modals-more.js',
-  './app.js',
-  './manifest.webmanifest',
+  './styles.css?v=6',
+  './core-perf.js?v=6',
+  './data.js?v=6',
+  './modals-more.js?v=6',
+  './app.js?v=6',
+  './manifest.webmanifest?v=6',
   './icon-192.png',
   './icon-512.png',
   './apple-touch-icon.png',
+  './bodybuilder-banner.jpg?v=6',
   './GymChief_Demo_Brochure.pdf'
 ];
 
@@ -30,17 +31,36 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
-  // Stale-while-revalidate for instant zero-lag loading
-  event.respondWith(
-    caches.match(event.request).then((cached) => {
-      const fetchPromise = fetch(event.request).then((res) => {
+  const req = event.request;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+
+  const isCode = req.mode === 'navigate' || /\.(html|css|js|webmanifest)(\?|$)/i.test(url.pathname + url.search);
+  if (isCode) {
+    // Network-first for HTML/CSS/JS so updates always show immediately online
+    event.respondWith(
+      fetch(req).then((res) => {
         if (res && res.status === 200 && res.type === 'basic') {
           const clone = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+          caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
         }
         return res;
-      }).catch(() => cached || caches.match('./index.html'));
-      return cached || fetchPromise;
+      }).catch(() => caches.match(req).then((c) => c || caches.match('./index.html')))
+    );
+    return;
+  }
+
+  // Cache-first for images, icons & PDFs (instant zero-lag loads)
+  event.respondWith(
+    caches.match(req).then((cached) => {
+      if (cached) return cached;
+      return fetch(req).then((res) => {
+        if (res && res.status === 200 && res.type === 'basic') {
+          const clone = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
+        }
+        return res;
+      });
     })
   );
 });

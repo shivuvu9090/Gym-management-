@@ -7,8 +7,8 @@
   const DAY_MS = 24 * 60 * 60 * 1000;
 
   const ACCENTS = [
+    { name: 'Neon Green', hex: '#8CFF1A', pressed: '#6ED40B' },
     { name: 'Orange', hex: '#E86F3A', pressed: '#D45C28' },
-    { name: 'Lime', hex: '#D8F443', pressed: '#C1DF2F' },
     { name: 'Mint', hex: '#42F5B3', pressed: '#2CD998' },
     { name: 'Sky', hex: '#5CC4FF', pressed: '#3CAEEB' },
     { name: 'Amber', hex: '#FFCA42', pressed: '#E8B229' }
@@ -87,7 +87,7 @@
         gstPercent: 0,
         signatureName: 'Shivaraj Biradar',
         theme: 'dark',
-        accent: '#E86F3A',
+        accent: '#8CFF1A',
         hideAmounts: false,
         ownerPin: '',
         ownerPinSalt: '',

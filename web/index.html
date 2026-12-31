@@ -4,118 +4,162 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>GymChief — Smart Gym Dashboard</title>
-  <meta name="description" content="GymChief frosted glassmorphism gym management dashboard & iPhone PWA with 7-day automatic WhatsApp expiry reminders, fees, dues, workouts, diets, reports & RBAC." />
-  <meta name="theme-color" content="#0D0C0B" />
+  <meta name="description" content="GymChief Liquid Glass gym management dashboard & iPhone PWA with automatic WhatsApp reminders, members, fees, dues, backups & RBAC." />
+  <meta name="theme-color" content="#050705" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="GymChief" />
   <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
-  <link rel="manifest" href="./manifest.webmanifest" />
-  <link rel="stylesheet" href="./styles.css" />
+  <link rel="manifest" href="./manifest.webmanifest?v=6" />
+  <link rel="stylesheet" href="./styles.css?v=6" />
 </head>
 <body>
   <div class="ambient-bg" aria-hidden="true"></div>
+  <div class="drawer-backdrop hidden" id="drawerBackdrop"></div>
 
-  <div class="workspace-frame">
-    <!-- Floating Vertical Pill Icon Rail (Tablet & Desktop >= 900px) -->
-    <aside class="side-rail" aria-label="Sidebar navigation">
-      <button class="rail-btn active" data-tab="home" type="button" title="My Dashboard" aria-label="Dashboard">
-        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
-          <rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/>
-          <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/>
-          <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/>
-          <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/>
-        </svg>
-      </button>
-      <button class="rail-btn" data-tab="members" type="button" title="Members" aria-label="Members">
-        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
-          <circle cx="9.5" cy="8" r="3.4"/>
-          <path d="M3 19.2c.8-3.3 3.3-5 6.5-5s5.7 1.7 6.5 5"/>
-          <circle cx="17.2" cy="9" r="2.4"/>
-          <path d="M17.5 14.3c1.9.3 3.2 1.5 3.6 3.7"/>
-        </svg>
-      </button>
-      <button class="rail-btn" data-tab="money" type="button" title="Money & Payments" aria-label="Money">
-        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round">
-          <rect x="3" y="5.5" width="18" height="13" rx="3"/>
-          <path d="M3 10h18"/>
-          <circle cx="8" cy="14.5" r="1.1" fill="currentColor" stroke="none"/>
-        </svg>
-      </button>
-      <button class="rail-btn" data-tab="more" type="button" title="More & Automation Settings" aria-label="More settings">
-        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="12" cy="12" r="3"/>
-          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
-        </svg>
-      </button>
-      <div class="rail-spacer"></div>
-      <button class="rail-btn rail-lock" id="railLockBtn" type="button" title="Lock / Switch Role" aria-label="Lock or switch role">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
-          <polyline points="16 17 21 12 16 7"/>
-          <line x1="21" y1="12" x2="9" y2="12"/>
-        </svg>
-      </button>
+  <div class="gc-layout">
+    <!-- Left Vertical Sidebar (exact reference match + mobile slide-out drawer) -->
+    <aside class="sidebar" id="sidebar" aria-label="Main navigation">
+      <div class="sb-brand">
+        <div class="sb-logo-wrap" aria-hidden="true">
+          <svg class="sb-logo-svg" width="58" height="46" viewBox="0 0 64 52" fill="none">
+            <!-- Barbell + Crown GymChief mark -->
+            <rect x="2" y="21" width="5" height="12" rx="1.6" fill="#8CFF1A"/>
+            <rect x="8.5" y="16" width="5.5" height="22" rx="1.8" fill="#8CFF1A"/>
+            <rect x="57" y="21" width="5" height="12" rx="1.6" fill="#8CFF1A"/>
+            <rect x="50" y="16" width="5.5" height="22" rx="1.8" fill="#8CFF1A"/>
+            <path d="M16 39L12 13L24 22L32 8L40 22L52 13L48 39H16Z" stroke="#8CFF1A" stroke-width="4" stroke-linejoin="round" fill="rgba(140,255,26,0.16)"/>
+            <rect x="16" y="42" width="32" height="5" rx="2.5" fill="#8CFF1A"/>
+            <path d="M26 30H38" stroke="#8CFF1A" stroke-width="3.6" stroke-linecap="round"/>
+            <rect x="22" y="24" width="4" height="12" rx="1.2" fill="#8CFF1A"/>
+            <rect x="38" y="24" width="4" height="12" rx="1.2" fill="#8CFF1A"/>
+          </svg>
+        </div>
+        <div class="sb-brand-name">GymChief</div>
+        <div class="sb-brand-tag">Train &bull; Track &bull; Grow</div>
+      </div>
+
+      <nav class="sb-nav">
+        <button class="sb-item active" data-tab="home" type="button">
+          <span class="sb-ico">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3.2L3 10.6v9.6a1 1 0 0 0 1 1h5.5v-6.2h5v6.2H20a1 1 0 0 0 1-1v-9.6L12 3.2z"/></svg>
+          </span>
+          <span>Dashboard</span>
+        </button>
+        <button class="sb-item" data-tab="members" type="button">
+          <span class="sb-ico">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="8" r="3.4"/><path d="M2.6 19.2c.6-3.2 3.1-4.8 6.4-4.8s5.8 1.6 6.4 4.8a.8.8 0 0 1-.8 1H3.4a.8.8 0 0 1-.8-1z"/><circle cx="17" cy="9.2" r="2.5"/><path d="M17.2 14.3c2.2.2 3.8 1.5 4.3 4.2a.8.8 0 0 1-.8 1h-3.2c.1-1.9-.2-3.7-1.1-5.1l.8-.1z"/></svg>
+          </span>
+          <span>Members</span>
+        </button>
+        <button class="sb-item" data-tab="money" type="button">
+          <span class="sb-ico">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor"><path d="M4 6a2 2 0 0 1 2-2h11.5a1.5 1.5 0 0 1 0 3H6a1 1 0 0 0 0 2h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6zm13 7.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z"/></svg>
+          </span>
+          <span>Money</span>
+        </button>
+        <button class="sb-item" data-tab="more" type="button">
+          <span class="sb-ico">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor"><path d="M19.4 13a7.9 7.9 0 0 0 0-2l2-1.6a.6.6 0 0 0 .1-.7l-1.9-3.3a.6.6 0 0 0-.7-.2l-2.4 1a7.4 7.4 0 0 0-1.7-1l-.4-2.5A.6.6 0 0 0 13.8 2h-3.6a.6.6 0 0 0-.6.5l-.4 2.5a7.4 7.4 0 0 0-1.7 1l-2.4-1a.6.6 0 0 0-.7.2L2.5 8.5a.6.6 0 0 0 .1.7l2 1.6a7.9 7.9 0 0 0 0 2l-2 1.6a.6.6 0 0 0-.1.7l1.9 3.3a.6.6 0 0 0 .7.2l2.4-1a7.4 7.4 0 0 0 1.7 1l.4 2.5a.6.6 0 0 0 .6.5h3.6a.6.6 0 0 0 .6-.5l.4-2.5a7.4 7.4 0 0 0 1.7-1l2.4 1a.6.6 0 0 0 .7-.2l1.9-3.3a.6.6 0 0 0-.1-.7L19.4 13zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg>
+          </span>
+          <span>Settings</span>
+        </button>
+      </nav>
+
+      <!-- Bodybuilder Banner with uploaded photo, neon-green glow & lightweight motion graphics -->
+      <div class="sb-banner">
+        <div class="sb-banner-aura" aria-hidden="true"></div>
+        <img src="./bodybuilder-banner.jpg?v=6" alt="Stronger Together" class="sb-banner-img" loading="eager" decoding="async" />
+        <div class="sb-banner-sweep" aria-hidden="true"></div>
+        <div class="sb-particles" aria-hidden="true">
+          <span></span><span></span><span></span><span></span><span></span>
+        </div>
+        <div class="sb-banner-vignette" aria-hidden="true"></div>
+        <div class="sb-banner-caption">
+          <div class="sb-banner-text">Stronger<br/>Together</div>
+          <svg class="sb-banner-slash" width="118" height="14" viewBox="0 0 118 14" fill="none" aria-hidden="true">
+            <path d="M2 12Q56 1 116 4" stroke="#8CFF1A" stroke-width="3.2" stroke-linecap="round"/>
+          </svg>
+        </div>
+      </div>
+
+      <div class="sb-footer">
+        <svg width="16" height="14" viewBox="0 0 24 20" fill="#8CFF1A" aria-hidden="true"><path d="M2 16L1 5l6 4 5-7 5 7 6-4-1 11H2zm1 2h18v2H3v-2z"/></svg>
+        <span>GymChief v1.0</span>
+      </div>
     </aside>
 
-    <!-- Main Frosted Glass Application Window -->
-    <div class="app-shell">
+    <!-- Main Dashboard Column -->
+    <div class="gc-main-wrap">
       <header class="topbar" id="topbar">
-        <div class="brand-row">
-          <img src="./icon-192.png" alt="GymChief logo" class="brand-logo" loading="lazy" decoding="async" />
+        <div class="tb-left">
+          <button class="hamburger-btn" id="menuToggleBtn" type="button" aria-label="Toggle menu">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round">
+              <line x1="3" y1="6" x2="21" y2="6"/>
+              <line x1="3" y1="12" x2="21" y2="12"/>
+              <line x1="3" y1="18" x2="21" y2="18"/>
+            </svg>
+          </button>
           <div style="min-width:0">
-            <div class="topbar-title" id="topbarTitle">My Dashboard</div>
-            <span class="topbar-sub" id="topbarSub">GymChief · Fast Offline PWA</span>
+            <h1 class="topbar-title" id="topbarTitle">Dashboard</h1>
+            <span class="topbar-sub" id="topbarSub">Welcome back, Owner!</span>
           </div>
         </div>
         <div class="topbar-actions" id="topbarActions"></div>
       </header>
 
       <main class="main-content" id="mainContent"></main>
+
+      <!-- Bottom Security & Backup Bar (exact reference footer) -->
+      <footer class="security-bar" id="securityBar">
+        <div class="sec-item">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="#8CFF1A" aria-hidden="true"><path d="M12 2L4 5.5v6c0 5 3.4 9.5 8 10.5 4.6-1 8-5.5 8-10.5v-6L12 2zm-1.1 13.6l-3.2-3.2 1.4-1.4 1.8 1.8 4.2-4.2 1.4 1.4-5.6 5.6z"/></svg>
+          <span>Your data is safe &amp; secure</span>
+        </div>
+        <span class="sec-div" aria-hidden="true"></span>
+        <button class="sec-item sec-btn" id="secBackupBtn" type="button">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8CFF1A" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M18 10h-1.3A7 7 0 1 0 9 19h9a4 4 0 0 0 0-8z"/></svg>
+          <span>Auto Backup Enabled</span>
+        </button>
+        <span class="sec-div" aria-hidden="true"></span>
+        <div class="sec-item">
+          <svg width="17" height="15" viewBox="0 0 24 20" fill="#8CFF1A" aria-hidden="true"><path d="M2 16L1 5l6 4 5-7 5 7 6-4-1 11H2zm1 2h18v2H3v-2z"/></svg>
+          <span>Powered by <strong class="c-neon">GymChief</strong></span>
+        </div>
+      </footer>
     </div>
   </div>
 
-  <!-- Floating Add Button -->
-  <button class="fab" id="fabBtn" type="button" aria-label="Add member">
-    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
-    <span>Add member</span>
-  </button>
-
-  <!-- Floating Glass Bottom Pill Navigation (Mobile < 900px) -->
-  <nav class="bottom-nav" aria-label="Main navigation">
+  <!-- Mobile Bottom Navigation (exact 4 main sections for iPhone Safari & Android) -->
+  <nav class="bottom-nav" aria-label="Mobile navigation">
     <button class="nav-item active" data-tab="home" type="button">
       <span class="nav-pill">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
-          <rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/>
-          <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/>
-          <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/>
-          <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/>
-        </svg>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3.2L3 10.6v9.6a1 1 0 0 0 1 1h5.5v-6.2h5v6.2H20a1 1 0 0 0 1-1v-9.6L12 3.2z"/></svg>
       </span>
       <span>Home</span>
     </button>
     <button class="nav-item" data-tab="members" type="button">
       <span class="nav-pill">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.4"/><path d="M2.5 19c.7-3.4 3.2-5 6.5-5s5.8 1.6 6.5 5"/><circle cx="17" cy="9" r="2.4"/><path d="M17.5 14c2.1.2 3.5 1.4 4 4"/></svg>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="8" r="3.4"/><path d="M2.6 19.2c.6-3.2 3.1-4.8 6.4-4.8s5.8 1.6 6.4 4.8a.8.8 0 0 1-.8 1H3.4a.8.8 0 0 1-.8-1z"/><circle cx="17" cy="9.2" r="2.5"/><path d="M17.2 14.3c2.2.2 3.8 1.5 4.3 4.2a.8.8 0 0 1-.8 1h-3.2c.1-1.9-.2-3.7-1.1-5.1l.8-.1z"/></svg>
       </span>
       <span>Members</span>
     </button>
     <button class="nav-item" data-tab="money" type="button">
       <span class="nav-pill">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="5.5" width="18" height="13" rx="2.8"/><path d="M3 10h18"/></svg>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M4 6a2 2 0 0 1 2-2h11.5a1.5 1.5 0 0 1 0 3H6a1 1 0 0 0 0 2h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6zm13 7.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z"/></svg>
       </span>
       <span>Money</span>
     </button>
     <button class="nav-item" data-tab="more" type="button">
       <span class="nav-pill">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M19.4 13a7.9 7.9 0 0 0 0-2l2-1.6a.6.6 0 0 0 .1-.7l-1.9-3.3a.6.6 0 0 0-.7-.2l-2.4 1a7.4 7.4 0 0 0-1.7-1l-.4-2.5A.6.6 0 0 0 13.8 2h-3.6a.6.6 0 0 0-.6.5l-.4 2.5a7.4 7.4 0 0 0-1.7 1l-2.4-1a.6.6 0 0 0-.7.2L2.5 8.5a.6.6 0 0 0 .1.7l2 1.6a7.9 7.9 0 0 0 0 2l-2 1.6a.6.6 0 0 0-.1.7l1.9 3.3a.6.6 0 0 0 .7.2l2.4-1a7.4 7.4 0 0 0 1.7 1l.4 2.5a.6.6 0 0 0 .6.5h3.6a.6.6 0 0 0 .6-.5l.4-2.5a7.4 7.4 0 0 0 1.7-1l2.4 1a.6.6 0 0 0 .7-.2l1.9-3.3a.6.6 0 0 0-.1-.7L19.4 13zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg>
       </span>
-      <span>More</span>
+      <span>Settings</span>
     </button>
   </nav>
 
-  <!-- Reusable Frosted Glass Modal Sheet -->
+  <!-- Reusable Liquid Glass Modal Sheet -->
   <div class="modal-backdrop hidden" id="modalBackdrop" role="dialog" aria-modal="true">
     <div class="sheet" id="modalSheet">
       <div class="sheet-handle"></div>
@@ -126,7 +170,7 @@
   <!-- Role-Based Owner / Staff PIN Lock Overlay -->
   <div class="lock-screen hidden" id="lockScreen">
     <div class="lock-glass-card">
-      <img src="./icon-192.png" alt="GymChief" loading="lazy" decoding="async" style="width:68px;height:68px;border-radius:18px;margin-bottom:14px;border:1px solid var(--border)" />
+      <img src="./icon-192.png" alt="GymChief" loading="lazy" decoding="async" style="width:68px;height:68px;border-radius:18px;margin-bottom:14px;border:1px solid var(--border-green)" />
       <h2 style="margin:0 0 6px;font-weight:700">GymChief Locked</h2>
       <p class="c-muted" style="margin:0 0 18px;font-size:13px">Enter your 4-digit Owner or Staff PIN</p>
       <input type="password" inputmode="numeric" maxlength="4" id="pinUnlockInput" class="input" placeholder="••••" style="max-width:190px;text-align:center;font-size:22px;letter-spacing:10px;margin:0 auto" />
@@ -137,9 +181,9 @@
 
   <div class="toast hidden" id="toast"></div>
 
-  <script src="./core-perf.js"></script>
-  <script src="./data.js"></script>
-  <script src="./modals-more.js"></script>
-  <script src="./app.js"></script>
+  <script src="./core-perf.js?v=6"></script>
+  <script src="./data.js?v=6"></script>
+  <script src="./modals-more.js?v=6"></script>
+  <script src="./app.js?v=6"></script>
 </body>
 </html>
