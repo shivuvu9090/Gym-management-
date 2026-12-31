@@ -45,7 +45,10 @@
       const targets = getReminderTargets();
       const sentMap = getWaSentToday();
       const pending = targets.filter((m) => !sentMap[m.id]);
-      const cloudReady = s.profile.waCloud?.enabled && s.profile.waCloud?.phoneNumberId && s.profile.waCloud?.accessToken;
+      const proxyReady = !!(s.profile.waCloud?.enabled && s.profile.waCloud?.serverProxyUrl);
+      const directReady = !!(s.profile.waCloud?.enabled && s.profile.waCloud?.phoneNumberId && s.profile.waCloud?.accessToken);
+      const cloudReady = proxyReady || directReady;
+      const breakerState = D.getWaCircuitStatus ? D.getWaCircuitStatus() : 'CLOSED';
       const nextMember = pending[0];
 
       openModal(`
@@ -54,9 +57,11 @@
           <button class="link-btn" id="waCfgBtn" type="button">API Settings</button>
         </div>
         <p class="c-muted" style="font-size:12px;margin:4px 0 12px">
-          ${cloudReady
-            ? 'Meta WhatsApp Business Cloud API is ON — messages can auto-send directly.'
-            : 'Free iPhone & Android Queue: tap "Send next" to open ready WhatsApp messages one by one.'}
+          ${proxyReady
+            ? `Backend Server Auto-Send ON (keys kept on server) · Circuit: <strong>${esc(breakerState)}</strong>`
+            : directReady
+              ? `Meta Cloud API ON · Circuit: <strong>${esc(breakerState)}</strong>`
+              : 'Free iPhone & Android Queue: tap "Send next" to send ready messages fast.'}
         </p>
 
         <div class="queue-banner">
@@ -176,29 +181,31 @@
 
     function openAutoWaSettingsModal() {
       const s = getState();
-      const cfg = s.profile.waCloud || { enabled: false, phoneNumberId: '', accessToken: '', templateName: '' };
+      const cfg = s.profile.waCloud || { enabled: false, serverProxyUrl: '', phoneNumberId: '', accessToken: '', templateName: '' };
       openModal(`
         <h3 class="sheet-title">Auto WhatsApp settings</h3>
         <div class="help-card" style="margin-bottom:12px">
-          <h4>Honest iPhone &amp; Android Note</h4>
-          <p>Apple &amp; Meta block silent background WhatsApp sends from normal apps/websites. Free Queue mode works on every iPhone with 1 tap. For true background auto-send, connect your own <strong>Meta WhatsApp Business Cloud API</strong> below (tokens stay only in your browser).</p>
+          <h4>Keep API Keys Safe on the Server</h4>
+          <p>For <strong>true 24/7 automatic reminders</strong> (without tapping!), deploy the included <code>/backend/whatsapp-server/</code> and paste its HTTPS URL below. Your Meta API token stays hidden on the server.</p>
         </div>
         <form id="waCfgForm">
           <div class="field">
             <label>Reminder window (days before expiry)</label>
             <input class="input" name="days" type="number" min="1" max="30" value="${Number(s.profile.autoQueueDays) || 7}" />
           </div>
-          <div class="divider"></div>
           <div class="field">
-            <label>Enable Meta WhatsApp Cloud API auto-send</label>
+            <label>Auto-send mode</label>
             <select class="select" name="enabled">
               <option value="0" ${!cfg.enabled ? 'selected' : ''}>Off (Use free 1-tap iPhone/Android Queue)</option>
-              <option value="1" ${cfg.enabled ? 'selected' : ''}>On (Use Meta Cloud API credentials below)</option>
+              <option value="1" ${cfg.enabled ? 'selected' : ''}>On (Use Server Proxy or Meta Cloud API)</option>
             </select>
           </div>
+          <div class="field"><label>Backend Server URL (recommended)</label><input class="input" name="proxyUrl" value="${esc(cfg.serverProxyUrl || '')}" placeholder="https://your-gymchief-server.onrender.com" /></div>
+          <div class="divider"></div>
+          <div class="c-muted" style="font-size:11.5px;margin-bottom:8px">Optional direct fallback (only if no backend server):</div>
           <div class="field"><label>Meta Phone Number ID</label><input class="input" name="phoneId" value="${esc(cfg.phoneNumberId || '')}" placeholder="e.g. 123456789012345" /></div>
           <div class="field"><label>Permanent Access Token</label><input class="input" name="token" type="password" value="${esc(cfg.accessToken || '')}" placeholder="EAAG..." /></div>
-          <div class="field"><label>Approved Template Name (optional)</label><input class="input" name="tpl" value="${esc(cfg.templateName || '')}" placeholder="Leave blank for 24h session text" /></div>
+          <div class="field"><label>Approved Template Name (optional)</label><input class="input" name="tpl" value="${esc(cfg.templateName || '')}" placeholder="e.g. gym_fee_reminder" /></div>
           <div class="btn-row mt-12">
             <button class="btn-secondary" style="flex:1" type="button" id="backRemBtn">Back</button>
             <button class="btn-primary" style="flex:2" type="submit">Save settings</button>
@@ -212,6 +219,7 @@
         s.profile.autoQueueDays = Math.min(30, Math.max(1, Number(fd.get('days')) || 7));
         s.profile.waCloud = {
           enabled: fd.get('enabled') === '1',
+          serverProxyUrl: String(fd.get('proxyUrl') || '').trim(),
           phoneNumberId: String(fd.get('phoneId') || '').trim(),
           accessToken: String(fd.get('token') || '').trim(),
           templateName: String(fd.get('tpl') || '').trim()
@@ -301,7 +309,7 @@
       openModal(`
         <h3 class="sheet-title">Payment QR code &amp; UPI</h3>
         ${s.profile.qrDataUrl
-          ? `<img src="${s.profile.qrDataUrl}" alt="Gym UPI QR" class="qr-preview" />`
+          ? `<img src="${s.profile.qrDataUrl}" alt="Gym UPI QR" class="qr-preview" loading="lazy" decoding="async" />`
           : `<div class="empty-state"><p style="margin:0">Upload your GPay / PhonePe / Paytm QR photo so members can scan right off your phone (works offline!).</p></div>`}
         <form id="qrForm" class="mt-12">
           <div class="field"><label>Your UPI ID</label><input class="input" name="upiId" value="${esc(s.profile.upiId || '')}" placeholder="yourname@okaxis" /></div>
@@ -601,7 +609,12 @@
       `);
       document.getElementById('cancelModal').onclick = closeModal;
       const el = document.getElementById('foodSearch');
-      el.oninput = (e) => { openFoodListModal(e.target.value); const n = document.getElementById('foodSearch'); if (n) { n.focus(); n.setSelectionRange(e.target.value.length, e.target.value.length); } };
+      const runFood = global.GC_PERF ? global.GC_PERF.debounce((val) => {
+        openFoodListModal(val);
+        const n = document.getElementById('foodSearch');
+        if (n) { n.focus(); n.setSelectionRange(val.length, val.length); }
+      }, 150) : (val) => openFoodListModal(val);
+      el.oninput = (e) => runFood(e.target.value);
     }
 
     function openExerciseModal(query = '') {
@@ -622,7 +635,12 @@
       `);
       document.getElementById('cancelModal').onclick = closeModal;
       const el = document.getElementById('exSearch');
-      el.oninput = (e) => { openExerciseModal(e.target.value); const n = document.getElementById('exSearch'); if (n) { n.focus(); n.setSelectionRange(e.target.value.length, e.target.value.length); } };
+      const runEx = global.GC_PERF ? global.GC_PERF.debounce((val) => {
+        openExerciseModal(val);
+        const n = document.getElementById('exSearch');
+        if (n) { n.focus(); n.setSelectionRange(val.length, val.length); }
+      }, 150) : (val) => openExerciseModal(val);
+      el.oninput = (e) => runEx(e.target.value);
     }
 
     function openReportsModal() {

@@ -90,10 +90,15 @@
         accent: '#D8F443',
         hideAmounts: false,
         ownerPin: '',
+        ownerPinSalt: '',
+        ownerPinHash: '',
+        staffPinSalt: '',
+        staffPinHash: '',
         autoQueueDays: 7,
         waSentLog: {},
         waCloud: {
           enabled: false,
+          serverProxyUrl: '',
           phoneNumberId: '',
           accessToken: '',
           templateName: ''
@@ -172,20 +177,56 @@
     };
   }
 
+  const waLimiter = global.GC_PERF ? new global.GC_PERF.RateLimiter(12, 60000) : null;
+  const waBreaker = global.GC_PERF ? new global.GC_PERF.CircuitBreaker(3, 60000) : null;
+
   /**
-   * Sends a real WhatsApp Business Cloud API message if the owner configured
-   * their own Meta Phone Number ID and Access Token.
+   * Sends a real WhatsApp Business message via either:
+   * 1. Your own backend server proxy (recommended — keeps API keys strictly on server!), OR
+   * 2. Direct Meta WhatsApp Business Cloud API with rate limiter + circuit breaker.
    * Never simulates or fakes success.
    */
   async function sendViaWhatsAppCloudApi(waCloud, rawPhone, textBody) {
-    const phoneId = String(waCloud?.phoneNumberId || '').trim();
-    const token = String(waCloud?.accessToken || '').trim();
-    if (!phoneId || !token) {
-      return { ok: false, error: 'Add your Meta Phone Number ID & Access Token first.' };
+    if (waLimiter) {
+      const rl = waLimiter.allow();
+      if (!rl.ok) return { ok: false, error: `Rate limit active — wait ${rl.waitSec}s` };
     }
+    if (waBreaker) {
+      const cb = waBreaker.canRequest();
+      if (!cb.ok) return { ok: false, error: `Circuit breaker OPEN — retry in ${cb.retrySec}s` };
+    }
+
     const digits = String(rawPhone || '').replace(/\D/g, '');
     if (!digits) return { ok: false, error: 'Invalid phone number.' };
     const to = digits.length === 10 ? `91${digits}` : digits;
+
+    // Preferred: server proxy URL (keeps Meta API token strictly on the server!)
+    const proxyUrl = String(waCloud?.serverProxyUrl || '').trim();
+    if (proxyUrl) {
+      try {
+        const res = await fetch(`${proxyUrl.replace(/\/$/, '')}/api/whatsapp/send`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ to, message: textBody, templateName: waCloud?.templateName || '' })
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          if (waBreaker) waBreaker.recordFailure();
+          return { ok: false, error: json?.error || `Server HTTP ${res.status}` };
+        }
+        if (waBreaker) waBreaker.recordSuccess();
+        return { ok: true, id: json?.id || 'proxy' };
+      } catch (err) {
+        if (waBreaker) waBreaker.recordFailure();
+        return { ok: false, error: err?.message || 'Unable to reach proxy server' };
+      }
+    }
+
+    const phoneId = String(waCloud?.phoneNumberId || '').trim();
+    const token = String(waCloud?.accessToken || '').trim();
+    if (!phoneId || !token) {
+      return { ok: false, error: 'Set Server Proxy URL (recommended) or Meta Phone ID & Token.' };
+    }
     const tplName = String(waCloud?.templateName || '').trim();
 
     const payload = tplName
@@ -216,12 +257,19 @@
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
+        if (waBreaker) waBreaker.recordFailure();
         return { ok: false, error: json?.error?.message || `HTTP ${res.status}` };
       }
+      if (waBreaker) waBreaker.recordSuccess();
       return { ok: true, id: json?.messages?.[0]?.id || '' };
     } catch (err) {
+      if (waBreaker) waBreaker.recordFailure();
       return { ok: false, error: err?.message || 'Network / CORS error reaching Meta API' };
     }
+  }
+
+  function getWaCircuitStatus() {
+    return waBreaker ? waBreaker.status() : 'CLOSED';
   }
 
   global.GC_DATA = {
@@ -234,6 +282,7 @@
     EXERCISE_LIBRARY,
     HELP_GUIDE_LANGS,
     defaultState,
-    sendViaWhatsAppCloudApi
+    sendViaWhatsAppCloudApi,
+    getWaCircuitStatus
   };
 })(window);

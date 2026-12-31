@@ -1,0 +1,18 @@
+{
+  "name": "gymchief-whatsapp-server",
+  "version": "1.0.0",
+  "description": "Production-ready GymChief WhatsApp Automation & API server (daily cron auto-send, Redis cache, rate limit, circuit breaker, job queue, Argon2id/scrypt RBAC, auto backup & rollback).",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "check": "node --check server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  },
+  "optionalDependencies": {
+    "argon2": "^0.41.1",
+    "node-cron": "^3.0.3",
+    "redis": "^4.7.0"
+  }
+}
