@@ -7,11 +7,11 @@
   const DAY_MS = 24 * 60 * 60 * 1000;
 
   const ACCENTS = [
+    { name: 'Orange', hex: '#E86F3A', pressed: '#D45C28' },
     { name: 'Lime', hex: '#D8F443', pressed: '#C1DF2F' },
     { name: 'Mint', hex: '#42F5B3', pressed: '#2CD998' },
     { name: 'Sky', hex: '#5CC4FF', pressed: '#3CAEEB' },
-    { name: 'Amber', hex: '#FFCA42', pressed: '#E8B229' },
-    { name: 'Coral', hex: '#FF7A66', pressed: '#EA604C' }
+    { name: 'Amber', hex: '#FFCA42', pressed: '#E8B229' }
   ];
 
   const FOOD_LIST = [
@@ -87,7 +87,7 @@
         gstPercent: 0,
         signatureName: 'Shivaraj Biradar',
         theme: 'dark',
-        accent: '#D8F443',
+        accent: '#E86F3A',
         hideAmounts: false,
         ownerPin: '',
         ownerPinSalt: '',

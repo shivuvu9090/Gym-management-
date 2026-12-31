@@ -179,40 +179,142 @@
       });
     }
 
-    function openAutoWaSettingsModal() {
+    function openAutoWaSettingsModal(guideLang = 'Hinglish') {
       const s = getState();
       const cfg = s.profile.waCloud || { enabled: false, serverProxyUrl: '', phoneNumberId: '', accessToken: '', templateName: '' };
+      const winDays = Number(s.profile.autoQueueDays) || 7;
+      const expiringSoon = s.members.filter((m) => {
+        const dl = daysLeft(m.expiryDate);
+        return dl >= 0 && dl <= winDays;
+      });
+      const sampleMember = expiringSoon[0] || s.members[0] || {
+        fullName: 'Rahul Sharma',
+        planName: 'Monthly',
+        expiryDate: Date.now() + winDays * D.DAY_MS,
+        totalFee: 1000,
+        amountPaid: 1000
+      };
+      const previewMsg = fillTemplate(s.templates[0]?.body || 'Hi {name}, your {plan} plan at {gym} expires on {expiry}.', sampleMember);
+      const breakerState = D.getWaCircuitStatus ? D.getWaCircuitStatus() : 'CLOSED';
+      const proxyReady = !!(cfg.enabled && cfg.serverProxyUrl);
+      const directReady = !!(cfg.enabled && cfg.phoneNumberId && cfg.accessToken);
+      const statusLabel = proxyReady ? 'Server 24/7 ON' : directReady ? 'Direct API ON' : '1-Tap Queue Mode';
+      const statusCls = (proxyReady || directReady) ? 'pill-active' : 'pill-expiring';
+
+      const stepsHinglish = [
+        ['1', '<strong>Meta Account Banao:</strong> <code>developers.facebook.com</code> par jao → <strong>Create App</strong> → <strong>Business</strong> → <strong>WhatsApp</strong> add karo.'],
+        ['2', '<strong>API Keys Copy Karo:</strong> WhatsApp → <strong>API Setup</strong> se <strong>Phone Number ID</strong> aur <strong>Permanent Access Token</strong> copy karo.'],
+        ['3', '<strong>Automatic 24/7 Send (Best Way):</strong> Repo ka <code>/backend/whatsapp-server/</code> Render ya Railway par deploy karo, wahan <code>META_PHONE_NUMBER_ID</code> aur <code>META_ACCESS_TOKEN</code> daalo, aur uska HTTPS URL neeche paste karo. Har subah 9:00 AM expiry se <strong>' + winDays + ' din pehle</strong> auto message jayega!'],
+        ['4', '<strong>Test &amp; Sync:</strong> Neeche apna WhatsApp number daal kar <strong>Send Test Message</strong> dabao, phir <strong>Sync Members to Server</strong> dabao taaki server ko sabhi expiry dates mil jayein.']
+      ];
+      const stepsEnglish = [
+        ['1', '<strong>Create Meta App:</strong> Open <code>developers.facebook.com</code> → <strong>Create App</strong> → <strong>Business</strong> → Add <strong>WhatsApp</strong> product.'],
+        ['2', '<strong>Copy API Credentials:</strong> In WhatsApp → <strong>API Setup</strong>, copy your <strong>Phone Number ID</strong> and generate a <strong>Permanent Access Token</strong>.'],
+        ['3', '<strong>24/7 Zero-Tap Automation (Recommended):</strong> Deploy <code>/backend/whatsapp-server/</code> to Render/Railway/Cloud Run with keys in server <code>.env</code>, then paste its HTTPS URL below. Cron auto-sends reminders <strong>' + winDays + ' days before expiry</strong> daily at 9:00 AM.'],
+        ['4', '<strong>Verify &amp; Sync:</strong> Send a real test message below, then click <strong>Sync Members to Server</strong> so the backend cron knows your latest member expiry dates.']
+      ];
+      const activeSteps = guideLang === 'English' ? stepsEnglish : stepsHinglish;
+
       openModal(`
-        <h3 class="sheet-title">Auto WhatsApp settings</h3>
-        <div class="help-card" style="margin-bottom:12px">
-          <h4>Keep API Keys Safe on the Server</h4>
-          <p>For <strong>true 24/7 automatic reminders</strong> (without tapping!), deploy the included <code>/backend/whatsapp-server/</code> and paste its HTTPS URL below. Your Meta API token stays hidden on the server.</p>
+        <div class="flex-between">
+          <h3 class="sheet-title" style="margin:0">WhatsApp Automation Setup</h3>
+          <span class="pill ${statusCls}">${esc(statusLabel)}</span>
         </div>
+        <p class="c-muted" style="font-size:12px;margin:4px 0 12px">
+          Expiring in next <strong>${winDays} days</strong>: <strong>${expiringSoon.length}</strong> member(s) · Circuit: <strong>${esc(breakerState)}</strong>
+        </p>
+
+        <div class="msg-preview-box">
+          <div style="font-size:10.5px;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;color:var(--teal);margin-bottom:4px">Auto Expiry Preview (${winDays} Days Before)</div>
+          <div>${esc(previewMsg)}</div>
+        </div>
+
         <form id="waCfgForm">
-          <div class="field">
-            <label>Reminder window (days before expiry)</label>
-            <input class="input" name="days" type="number" min="1" max="30" value="${Number(s.profile.autoQueueDays) || 7}" />
+          <div class="row-2">
+            <div class="field">
+              <label>Remind before expiry (days)</label>
+              <input class="input" name="days" type="number" min="1" max="30" value="${winDays}" />
+            </div>
+            <div class="field">
+              <label>Automation mode</label>
+              <select class="select" name="enabled">
+                <option value="0" ${!cfg.enabled ? 'selected' : ''}>Off (1-Tap Queue)</option>
+                <option value="1" ${cfg.enabled ? 'selected' : ''}>On (Auto API)</option>
+              </select>
+            </div>
           </div>
+
           <div class="field">
-            <label>Auto-send mode</label>
-            <select class="select" name="enabled">
-              <option value="0" ${!cfg.enabled ? 'selected' : ''}>Off (Use free 1-tap iPhone/Android Queue)</option>
-              <option value="1" ${cfg.enabled ? 'selected' : ''}>On (Use Server Proxy or Meta Cloud API)</option>
-            </select>
+            <label>Backend Server URL (recommended · keeps API keys safe)</label>
+            <input class="input" name="proxyUrl" id="waProxyUrlInput" value="${esc(cfg.serverProxyUrl || '')}" placeholder="https://your-gymchief-server.onrender.com" />
           </div>
-          <div class="field"><label>Backend Server URL (recommended)</label><input class="input" name="proxyUrl" value="${esc(cfg.serverProxyUrl || '')}" placeholder="https://your-gymchief-server.onrender.com" /></div>
+
           <div class="divider"></div>
-          <div class="c-muted" style="font-size:11.5px;margin-bottom:8px">Optional direct fallback (only if no backend server):</div>
-          <div class="field"><label>Meta Phone Number ID</label><input class="input" name="phoneId" value="${esc(cfg.phoneNumberId || '')}" placeholder="e.g. 123456789012345" /></div>
-          <div class="field"><label>Permanent Access Token</label><input class="input" name="token" type="password" value="${esc(cfg.accessToken || '')}" placeholder="EAAG..." /></div>
-          <div class="field"><label>Approved Template Name (optional)</label><input class="input" name="tpl" value="${esc(cfg.templateName || '')}" placeholder="e.g. gym_fee_reminder" /></div>
-          <div class="btn-row mt-12">
-            <button class="btn-secondary" style="flex:1" type="button" id="backRemBtn">Back</button>
-            <button class="btn-primary" style="flex:2" type="submit">Save settings</button>
+          <div class="c-muted" style="font-size:11.5px;margin-bottom:8px">Direct Meta Cloud API (optional — paste only if not using backend server):</div>
+          <div class="row-2">
+            <div class="field"><label>Phone Number ID</label><input class="input" name="phoneId" id="waPhoneIdInput" value="${esc(cfg.phoneNumberId || '')}" placeholder="123456789012345" /></div>
+            <div class="field"><label>Template Name (optional)</label><input class="input" name="tpl" id="waTplInput" value="${esc(cfg.templateName || '')}" placeholder="gym_fee_reminder" /></div>
+          </div>
+          <div class="field"><label>Permanent Access Token</label><input class="input" name="token" id="waTokenInput" type="password" value="${esc(cfg.accessToken || '')}" placeholder="EAAG..." /></div>
+
+          <div class="btn-row mt-8">
+            <button class="btn-secondary" style="flex:1" type="button" id="backRemBtn">Queue</button>
+            <button class="btn-primary" style="flex:2" type="submit">Save automation settings</button>
           </div>
         </form>
+
+        <div class="divider"></div>
+
+        <div class="card" style="padding:13px">
+          <div style="font-weight:700;font-size:13.5px;margin-bottom:8px">Test Connection (Real API Call)</div>
+          <div class="btn-row">
+            <input class="input" id="waTestPhone" type="tel" style="flex:1;min-width:150px" placeholder="10-digit WhatsApp no." value="${esc(s.profile.phone || '')}" />
+            <button class="btn-wa" id="waSendTestBtn" type="button">${svgIcon('wa')}<span>Send Test</span></button>
+          </div>
+          <div id="waTestResult" class="c-muted" style="font-size:11.8px;margin-top:8px;min-height:14px"></div>
+        </div>
+
+        <div class="card mt-8" style="padding:13px">
+          <div style="font-weight:700;font-size:13.5px;margin-bottom:4px">Sync Members to Backend Server</div>
+          <div class="c-muted" style="font-size:11.5px;margin-bottom:8px">Pushes member expiry dates so your server's 9:00 AM cron sends 7-day auto reminders even when this website is closed.</div>
+          <div class="btn-row">
+            <input class="input" id="waSyncPwd" type="password" style="flex:1;min-width:140px" placeholder="Server Owner Password" />
+            <button class="btn-secondary" id="waSyncBtn" type="button">Sync Now (${s.members.length})</button>
+          </div>
+          <div id="waSyncResult" class="c-muted" style="font-size:11.8px;margin-top:8px;min-height:14px"></div>
+        </div>
+
+        <div class="divider"></div>
+        <div class="flex-between" style="margin-bottom:8px">
+          <strong style="font-size:13.5px">API Kaise Setup Karein? (Step-by-Step)</strong>
+          <div class="flex-center" style="gap:4px">
+            <button class="chip ${guideLang === 'Hinglish' ? 'active' : ''}" id="waGuideHi" type="button" style="min-height:30px;padding:0 10px;font-size:11px">Hinglish</button>
+            <button class="chip ${guideLang === 'English' ? 'active' : ''}" id="waGuideEn" type="button" style="min-height:30px;padding:0 10px;font-size:11px">English</button>
+          </div>
+        </div>
+        ${activeSteps.map(([n, body]) => `
+          <div class="wizard-step">
+            <div class="wizard-num">${n}</div>
+            <div class="wizard-body">${body}</div>
+          </div>
+        `).join('')}
+        <p class="c-muted" style="font-size:11px;margin:8px 0 0;line-height:1.4">
+          Note: Static GitHub Pages websites cannot run background cron jobs alone. True 24/7 zero-tap auto-sending requires deploying <code>/backend/whatsapp-server/</code> + Meta WhatsApp Business Cloud API credentials.
+        </p>
       `);
+
+      const readDraftCfg = () => ({
+        enabled: true,
+        serverProxyUrl: String(document.getElementById('waProxyUrlInput').value || '').trim(),
+        phoneNumberId: String(document.getElementById('waPhoneIdInput').value || '').trim(),
+        accessToken: String(document.getElementById('waTokenInput').value || '').trim(),
+        templateName: String(document.getElementById('waTplInput').value || '').trim()
+      });
+
       document.getElementById('backRemBtn').onclick = openRemindersModal;
+      document.getElementById('waGuideHi').onclick = () => openAutoWaSettingsModal('Hinglish');
+      document.getElementById('waGuideEn').onclick = () => openAutoWaSettingsModal('English');
+
       document.getElementById('waCfgForm').onsubmit = (e) => {
         e.preventDefault();
         const fd = new FormData(e.target);
@@ -224,9 +326,74 @@
           accessToken: String(fd.get('token') || '').trim(),
           templateName: String(fd.get('tpl') || '').trim()
         };
-        saveState();
-        showToast('Auto WhatsApp settings saved');
-        openRemindersModal();
+        saveState('wa_settings');
+        showToast(`Saved! ${s.profile.autoQueueDays}-day reminder configured`);
+        openAutoWaSettingsModal(guideLang);
+      };
+
+      document.getElementById('waSendTestBtn').onclick = async () => {
+        const btn = document.getElementById('waSendTestBtn');
+        const out = document.getElementById('waTestResult');
+        const phone = String(document.getElementById('waTestPhone').value || '').trim();
+        const draft = readDraftCfg();
+        if (!phone) { out.className = 'c-expired'; out.textContent = 'Enter a valid 10-digit WhatsApp number.'; return; }
+        btn.disabled = true;
+        out.className = 'c-muted';
+        out.textContent = 'Sending real test message...';
+        const res = await D.sendViaWhatsAppCloudApi(draft, phone, previewMsg);
+        btn.disabled = false;
+        if (res.ok) {
+          out.className = 'c-active';
+          out.textContent = `Sent! Message ID: ${res.id || 'OK'}`;
+          showToast('Test WhatsApp message sent!');
+        } else {
+          out.className = 'c-expired';
+          out.textContent = `Failed: ${res.error}`;
+        }
+      };
+
+      document.getElementById('waSyncBtn').onclick = async () => {
+        const btn = document.getElementById('waSyncBtn');
+        const out = document.getElementById('waSyncResult');
+        const base = String(document.getElementById('waProxyUrlInput').value || '').trim().replace(/\/$/, '');
+        const password = String(document.getElementById('waSyncPwd').value || '');
+        if (!base) { out.className = 'c-expired'; out.textContent = 'Paste Backend Server URL above first.'; return; }
+        if (!password) { out.className = 'c-expired'; out.textContent = 'Enter your server OWNER_PASSWORD to sync.'; return; }
+        btn.disabled = true;
+        out.className = 'c-muted';
+        out.textContent = 'Authenticating & syncing members...';
+        try {
+          const authRes = await fetch(`${base}/api/auth/login`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ role: 'owner', password })
+          });
+          const authJson = await authRes.json().catch(() => ({}));
+          if (!authRes.ok || !authJson.token) {
+            out.className = 'c-expired';
+            out.textContent = `Login failed: ${authJson.error || 'HTTP ' + authRes.status}`;
+            btn.disabled = false;
+            return;
+          }
+          const syncRes = await fetch(`${base}/api/sync/members`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authJson.token}` },
+            body: JSON.stringify({ gymName: s.profile.gymName || 'GymChief', members: s.members })
+          });
+          const syncJson = await syncRes.json().catch(() => ({}));
+          if (!syncRes.ok) {
+            out.className = 'c-expired';
+            out.textContent = `Sync failed: ${syncJson.error || 'HTTP ' + syncRes.status}`;
+          } else {
+            out.className = 'c-active';
+            out.textContent = `Synced ${syncJson.count ?? s.members.length} members! Daily auto-cron ready.`;
+            showToast('Synced members to backend server!');
+          }
+        } catch (err) {
+          out.className = 'c-expired';
+          out.textContent = `Network error: ${err?.message || 'Unable to reach server'}`;
+        }
+        btn.disabled = false;
       };
     }
 
