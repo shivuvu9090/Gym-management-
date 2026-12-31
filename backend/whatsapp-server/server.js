@@ -17,6 +17,7 @@ const PORT = Number(process.env.PORT) || 8080;
 const ALLOWED_ORIGIN = process.env.ALLOWED_ORIGIN || '*';
 const META_PHONE_NUMBER_ID = (process.env.META_PHONE_NUMBER_ID || '').trim();
 const META_ACCESS_TOKEN = (process.env.META_ACCESS_TOKEN || '').trim();
+const VERIFY_TOKEN = (process.env.VERIFY_TOKEN || '').trim();
 const META_DEFAULT_TEMPLATE = (process.env.META_DEFAULT_TEMPLATE || '').trim();
 const JWT_SECRET = process.env.JWT_SECRET || crypto.randomBytes(32).toString('hex');
 const DATA_DIR = path.join(__dirname, 'data');
@@ -275,6 +276,30 @@ app.use((req, res, next) => {
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   if (req.method === 'OPTIONS') return res.sendStatus(204);
   next();
+});
+
+// WhatsApp Webhook Verification
+app.get('/webhook', (req, res) => {
+  const mode = req.query['hub.mode'];
+  const token = req.query['hub.verify_token'];
+  const challenge = req.query['hub.challenge'];
+
+  if (mode === 'subscribe' && token === VERIFY_TOKEN && VERIFY_TOKEN) {
+    return res.status(200).send(challenge);
+  }
+
+  return res.sendStatus(403);
+});
+// WhatsApp Incoming Messages Webhook
+app.post('/webhook', (req, res) => {
+  const body = req.body;
+
+  if (body.object === 'whatsapp_business_account') {
+    console.log('[WHATSAPP WEBHOOK]', JSON.stringify(body));
+    return res.sendStatus(200);
+  }
+
+  return res.sendStatus(404);
 });
 
 // Load balancer health probe
