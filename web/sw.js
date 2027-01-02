@@ -1,17 +1,17 @@
-const CACHE_NAME = 'gymchief-pwa-v6';
+const CACHE_NAME = 'gymchief-pwa-v8';
 const ASSETS = [
   './',
   './index.html',
-  './styles.css?v=6',
-  './core-perf.js?v=6',
-  './data.js?v=6',
-  './modals-more.js?v=6',
-  './app.js?v=6',
-  './manifest.webmanifest?v=6',
+  './styles.css?v=8',
+  './core-perf.js?v=8',
+  './data.js?v=8',
+  './modals-more.js?v=8',
+  './app.js?v=8',
+  './manifest.webmanifest?v=8',
   './icon-192.png',
   './icon-512.png',
   './apple-touch-icon.png',
-  './bodybuilder-banner.jpg?v=6',
+  './bodybuilder-banner.jpg?v=8',
   './GymChief_Demo_Brochure.pdf'
 ];
 
@@ -37,9 +37,9 @@ self.addEventListener('fetch', (event) => {
 
   const isCode = req.mode === 'navigate' || /\.(html|css|js|webmanifest)(\?|$)/i.test(url.pathname + url.search);
   if (isCode) {
-    // Network-first for HTML/CSS/JS so updates always show immediately online
+    // Always bypass HTTP cache for HTML/CSS/JS so updates appear instantly online
     event.respondWith(
-      fetch(req).then((res) => {
+      fetch(req, { cache: 'no-store' }).then((res) => {
         if (res && res.status === 200 && res.type === 'basic') {
           const clone = res.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));

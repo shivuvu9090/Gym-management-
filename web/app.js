@@ -1375,6 +1375,10 @@
   }
   const drawerBd = document.getElementById('drawerBackdrop');
   if (drawerBd) drawerBd.onclick = closeDrawer;
+  const drawerClose = document.getElementById('drawerCloseBtn');
+  if (drawerClose) drawerClose.onclick = closeDrawer;
+  window.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeDrawer(); closeModal(); } });
+  window.addEventListener('resize', () => { if (window.innerWidth >= 960) closeDrawer(); });
   const secBk = document.getElementById('secBackupBtn');
   if (secBk) secBk.onclick = () => { if (requireOwner('backups & rollback')) openBackupModal(); };
   document.getElementById('modalBackdrop').onclick = (e) => { if (e.target.id === 'modalBackdrop') closeModal(); };
@@ -1406,9 +1410,10 @@
   document.getElementById('pinUnlockInput').onkeydown = (e) => { if (e.key === 'Enter') document.getElementById('pinUnlockBtn').click(); };
 
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('./sw.js?v=6').catch(() => {});
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((reg) => reg.update()).catch(() => {});
   }
 
+  closeDrawer();
   applyTheme();
   // Instant skeleton frame before hydrating content (zero blank flash)
   document.getElementById('mainContent').innerHTML = P.skeletonCards(4);

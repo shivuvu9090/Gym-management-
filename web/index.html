@@ -11,8 +11,35 @@
   <meta name="apple-mobile-web-app-title" content="GymChief" />
   <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
-  <link rel="manifest" href="./manifest.webmanifest?v=6" />
-  <link rel="stylesheet" href="./styles.css?v=6" />
+  <link rel="manifest" href="./manifest.webmanifest?v=8" />
+  <link rel="stylesheet" href="./styles.css?v=8" />
+  <style>
+    .gc-layout { z-index: auto !important; }
+    .drawer-backdrop { z-index: 990 !important; background: rgba(0, 0, 0, 0.62) !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+    .sidebar { z-index: 999 !important; background: #060905 !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+    .modal-backdrop { z-index: 1000 !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+    .lock-screen { z-index: 1010 !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+    .toast { z-index: 1020 !important; }
+    .drawer-backdrop.hidden, .modal-backdrop.hidden, .lock-screen.hidden { display: none !important; }
+  </style>
+  <script>
+    (function () {
+      try {
+        if ('caches' in window) {
+          caches.keys().then(function (keys) {
+            keys.forEach(function (k) {
+              if (k !== 'gymchief-pwa-v8') caches.delete(k);
+            });
+          }).catch(function () {});
+        }
+        if ('serviceWorker' in navigator) {
+          navigator.serviceWorker.getRegistrations().then(function (regs) {
+            regs.forEach(function (r) { r.update().catch(function () {}); });
+          }).catch(function () {});
+        }
+      } catch (_) {}
+    })();
+  </script>
 </head>
 <body>
   <div class="ambient-bg" aria-hidden="true"></div>
@@ -21,6 +48,7 @@
   <div class="gc-layout">
     <!-- Left Vertical Sidebar (exact reference match + mobile slide-out drawer) -->
     <aside class="sidebar" id="sidebar" aria-label="Main navigation">
+      <button class="sb-close-btn" id="drawerCloseBtn" type="button" aria-label="Close menu">&times;</button>
       <div class="sb-brand">
         <div class="sb-logo-wrap" aria-hidden="true">
           <svg class="sb-logo-svg" width="58" height="46" viewBox="0 0 64 52" fill="none">
@@ -70,7 +98,7 @@
       <!-- Bodybuilder Banner with uploaded photo, neon-green glow & lightweight motion graphics -->
       <div class="sb-banner">
         <div class="sb-banner-aura" aria-hidden="true"></div>
-        <img src="./bodybuilder-banner.jpg?v=6" alt="Stronger Together" class="sb-banner-img" loading="eager" decoding="async" />
+        <img src="./bodybuilder-banner.jpg?v=8" alt="Stronger Together" class="sb-banner-img" loading="eager" decoding="async" />
         <div class="sb-banner-sweep" aria-hidden="true"></div>
         <div class="sb-particles" aria-hidden="true">
           <span></span><span></span><span></span><span></span><span></span>
@@ -181,9 +209,9 @@
 
   <div class="toast hidden" id="toast"></div>
 
-  <script src="./core-perf.js?v=6"></script>
-  <script src="./data.js?v=6"></script>
-  <script src="./modals-more.js?v=6"></script>
-  <script src="./app.js?v=6"></script>
+  <script src="./core-perf.js?v=8"></script>
+  <script src="./data.js?v=8"></script>
+  <script src="./modals-more.js?v=8"></script>
+  <script src="./app.js?v=8"></script>
 </body>
 </html>
