@@ -179,7 +179,7 @@
       });
     }
 
-    function openAutoWaSettingsModal(guideLang = 'Hinglish') {
+    function openAutoWaSettingsModal(guideLang = 'Hinglish', forceMode = '') {
       const s = getState();
       const cfg = s.profile.waCloud || { enabled: false, serverProxyUrl: '', phoneNumberId: '', accessToken: '', templateName: '' };
       const winDays = Number(s.profile.autoQueueDays) || 7;
@@ -195,206 +195,349 @@
         amountPaid: 1000
       };
       const previewMsg = fillTemplate(s.templates[0]?.body || 'Hi {name}, your {plan} plan at {gym} expires on {expiry}.', sampleMember);
-      const breakerState = D.getWaCircuitStatus ? D.getWaCircuitStatus() : 'CLOSED';
-      const proxyReady = !!(cfg.enabled && cfg.serverProxyUrl);
-      const directReady = !!(cfg.enabled && cfg.phoneNumberId && cfg.accessToken);
-      const statusLabel = proxyReady ? 'Server 24/7 ON' : directReady ? 'Direct API ON' : '1-Tap Queue Mode';
-      const statusCls = (proxyReady || directReady) ? 'pill-active' : 'pill-expiring';
+      const inferredMode = forceMode
+        || (cfg.mode === 'server' || cfg.mode === 'direct' || cfg.mode === 'queue' ? cfg.mode : '')
+        || (cfg.serverProxyUrl ? 'server' : (cfg.phoneNumberId && cfg.accessToken) ? 'direct' : 'queue');
+      const isServer = inferredMode === 'server';
+      const isDirect = inferredMode === 'direct';
+      const isQueue = inferredMode === 'queue';
 
-      const stepsHinglish = [
-        ['1', '<strong>Meta Account Banao:</strong> <code>developers.facebook.com</code> par jao → <strong>Create App</strong> → <strong>Business</strong> → <strong>WhatsApp</strong> add karo.'],
-        ['2', '<strong>API Keys Copy Karo:</strong> WhatsApp → <strong>API Setup</strong> se <strong>Phone Number ID</strong> aur <strong>Permanent Access Token</strong> copy karo.'],
-        ['3', '<strong>Automatic 24/7 Send (Best Way):</strong> Repo ka <code>/backend/whatsapp-server/</code> Render ya Railway par deploy karo, wahan <code>META_PHONE_NUMBER_ID</code> aur <code>META_ACCESS_TOKEN</code> daalo, aur uska HTTPS URL neeche paste karo. Har subah 9:00 AM expiry se <strong>' + winDays + ' din pehle</strong> auto message jayega!'],
-        ['4', '<strong>Test &amp; Sync:</strong> Neeche apna WhatsApp number daal kar <strong>Send Test Message</strong> dabao, phir <strong>Sync Members to Server</strong> dabao taaki server ko sabhi expiry dates mil jayein.']
-      ];
-      const stepsEnglish = [
-        ['1', '<strong>Create Meta App:</strong> Open <code>developers.facebook.com</code> → <strong>Create App</strong> → <strong>Business</strong> → Add <strong>WhatsApp</strong> product.'],
-        ['2', '<strong>Copy API Credentials:</strong> In WhatsApp → <strong>API Setup</strong>, copy your <strong>Phone Number ID</strong> and generate a <strong>Permanent Access Token</strong>.'],
-        ['3', '<strong>24/7 Zero-Tap Automation (Recommended):</strong> Deploy <code>/backend/whatsapp-server/</code> to Render/Railway/Cloud Run with keys in server <code>.env</code>, then paste its HTTPS URL below. Cron auto-sends reminders <strong>' + winDays + ' days before expiry</strong> daily at 9:00 AM.'],
-        ['4', '<strong>Verify &amp; Sync:</strong> Send a real test message below, then click <strong>Sync Members to Server</strong> so the backend cron knows your latest member expiry dates.']
-      ];
-      const activeSteps = guideLang === 'English' ? stepsEnglish : stepsHinglish;
+      const statusLabel = (cfg.enabled && isServer && cfg.serverProxyUrl)
+        ? 'Auto Server ON'
+        : (cfg.enabled && isDirect && cfg.phoneNumberId && cfg.accessToken)
+          ? 'Direct API ON'
+          : '1-Tap Free Mode';
+      const statusCls = (cfg.enabled && ((isServer && cfg.serverProxyUrl) || (isDirect && cfg.phoneNumberId && cfg.accessToken)))
+        ? 'pill-active'
+        : 'pill-expiring';
+
+      const stepItems = isServer
+        ? (guideLang === 'English'
+            ? [
+                ['1', 'Paste your Render/Railway server link above (example: <code>https://your-app.onrender.com</code>).'],
+                ['2', 'Tap <strong>Check Server</strong>. Free Render servers sleep after 15 min — wait ~30 sec if waking up.'],
+                ['3', 'Tap <strong>Send Test</strong>, then <strong>Sync Members</strong> so daily auto reminders go out <strong>' + winDays + ' days before expiry</strong>.']
+              ]
+            : [
+                ['1', 'Upar apna server link paste karo (jaise <code>https://gym-management-z6dz.onrender.com</code>).'],
+                ['2', '<strong>Check Server</strong> dabao. Agar Render server so raha ho to 30 sec mein jaag jayega.'],
+                ['3', '<strong>Send Test</strong> se check karo, fir <strong>Sync Members</strong> dabao — expiry se <strong>' + winDays + ' din pehle</strong> auto message jayega!']
+              ])
+        : isDirect
+          ? (guideLang === 'English'
+              ? [
+                  ['1', 'Open <code>developers.facebook.com</code> → your WhatsApp app → <strong>API Setup</strong>.'],
+                  ['2', 'Copy <strong>Phone Number ID</strong> and <strong>Access Token</strong> (<code>EAAG...</code>) and paste above.'],
+                  ['3', 'Tap <strong>Save</strong> and then <strong>Send Test</strong>.']
+                ]
+              : [
+                  ['1', '<code>developers.facebook.com</code> → WhatsApp app → <strong>API Setup</strong> kholo.'],
+                  ['2', '<strong>Phone Number ID</strong> aur <strong>Access Token</strong> (<code>EAAG...</code>) copy karke upar daalo.'],
+                  ['3', '<strong>Save</strong> dabao aur neeche <strong>Send Test</strong> se check karo!']
+                ])
+          : (guideLang === 'English'
+              ? [
+                  ['1', 'No server, no API key needed — works 100% free on iPhone &amp; Android!'],
+                  ['2', 'Open <strong>Reminders Queue</strong> to send pre-written messages in 1 tap per member.']
+                ]
+              : [
+                  ['1', 'Koi server ya API key nahi chahiye — iPhone aur Android dono par 100% free!'],
+                  ['2', '<strong>Open Queue</strong> dabao aur 1-tap karke sabko ready message bhejo.']
+                ]);
 
       openModal(`
         <div class="flex-between">
-          <h3 class="sheet-title" style="margin:0">WhatsApp Automation Setup</h3>
+          <h3 class="sheet-title" style="margin:0">WhatsApp Setup</h3>
           <span class="pill ${statusCls}">${esc(statusLabel)}</span>
         </div>
         <p class="c-muted" style="font-size:12px;margin:4px 0 12px">
-          Expiring in next <strong>${winDays} days</strong>: <strong>${expiringSoon.length}</strong> member(s) · Circuit: <strong>${esc(breakerState)}</strong>
+          Simple setup · Next <strong>${winDays} days</strong> mein expiring: <strong>${expiringSoon.length}</strong> member(s)
         </p>
 
-        <div class="msg-preview-box">
-          <div style="font-size:10.5px;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;color:var(--teal);margin-bottom:4px">Auto Expiry Preview (${winDays} Days Before)</div>
-          <div>${esc(previewMsg)}</div>
+        <!-- 3 Simple Mode Buttons -->
+        <div class="wa-mode-tabs" role="tablist">
+          <button class="wa-mode-btn ${isServer ? 'active' : ''}" data-mode="server" type="button">
+            <strong>Auto Server</strong><span>Easy · 24/7</span>
+          </button>
+          <button class="wa-mode-btn ${isDirect ? 'active' : ''}" data-mode="direct" type="button">
+            <strong>Meta API</strong><span>Direct Key</span>
+          </button>
+          <button class="wa-mode-btn ${isQueue ? 'active' : ''}" data-mode="queue" type="button">
+            <strong>1-Tap Free</strong><span>No Setup</span>
+          </button>
         </div>
 
-        <form id="waCfgForm">
-          <div class="row-2">
-            <div class="field">
-              <label>Remind before expiry (days)</label>
-              <input class="input" name="days" type="number" min="1" max="30" value="${winDays}" />
+        <form id="waCfgForm" class="mt-12">
+          <!-- Always visible: simple ON/OFF & Days -->
+          <div class="card" style="padding:12px 14px;margin-bottom:10px">
+            <div class="flex-between">
+              <div>
+                <div style="font-weight:700;font-size:13.5px">Auto Reminder</div>
+                <div class="c-muted" style="font-size:11.5px">Send message before expiry</div>
+              </div>
+              <div class="flex-center" style="gap:10px">
+                <div class="flex-center" style="gap:5px">
+                  <input class="input" name="days" type="number" min="1" max="30" value="${winDays}" style="width:58px;min-height:38px;padding:6px 8px;text-align:center;font-weight:700" aria-label="Days before expiry" />
+                  <span class="c-muted" style="font-size:11.5px">days</span>
+                </div>
+                <button class="ios-toggle ${cfg.enabled ? 'on' : ''}" id="waModalToggle" type="button" role="switch" aria-checked="${cfg.enabled ? 'true' : 'false'}" aria-label="Toggle Auto Reminder"></button>
+              </div>
             </div>
-            <div class="field">
-              <label>Automation mode</label>
-              <select class="select" name="enabled">
-                <option value="0" ${!cfg.enabled ? 'selected' : ''}>Off (1-Tap Queue)</option>
-                <option value="1" ${cfg.enabled ? 'selected' : ''}>On (Auto API)</option>
-              </select>
+            <input type="hidden" name="enabled" id="waEnabledHidden" value="${cfg.enabled ? '1' : '0'}" />
+          </div>
+
+          <!-- Hidden draft fields preserve values across tab switches -->
+          <input type="hidden" id="waKeepProxy" value="${esc(cfg.serverProxyUrl || '')}" />
+          <input type="hidden" id="waKeepPhoneId" value="${esc(cfg.phoneNumberId || '')}" />
+          <input type="hidden" id="waKeepToken" value="${esc(cfg.accessToken || '')}" />
+          <input type="hidden" id="waKeepTpl" value="${esc(cfg.templateName || '')}" />
+
+          ${isServer ? `
+            <div class="card" style="padding:14px;margin-bottom:10px">
+              <div class="field" style="margin-bottom:10px">
+                <label>Server Link (sirf yeh 1 link daalo)</label>
+                <input class="input" name="proxyUrl" id="waProxyUrlInput" value="${esc(cfg.serverProxyUrl || '')}" placeholder="https://your-server.onrender.com" />
+              </div>
+              <div class="btn-row">
+                <button class="btn-secondary" style="flex:1" id="waCheckServerBtn" type="button">Check Server</button>
+                <button class="btn-primary" style="flex:1.4" type="submit">Save</button>
+              </div>
+              <div id="waHealthOut" class="c-muted" style="font-size:11.8px;margin-top:8px;min-height:14px"></div>
             </div>
-          </div>
-
-          <div class="field">
-            <label>Backend Server URL (recommended · keeps API keys safe)</label>
-            <input class="input" name="proxyUrl" id="waProxyUrlInput" value="${esc(cfg.serverProxyUrl || '')}" placeholder="https://your-gymchief-server.onrender.com" />
-          </div>
-
-          <div class="divider"></div>
-          <div class="c-muted" style="font-size:11.5px;margin-bottom:8px">Direct Meta Cloud API (optional — paste only if not using backend server):</div>
-          <div class="row-2">
-            <div class="field"><label>Phone Number ID</label><input class="input" name="phoneId" id="waPhoneIdInput" value="${esc(cfg.phoneNumberId || '')}" placeholder="123456789012345" /></div>
-            <div class="field"><label>Template Name (optional)</label><input class="input" name="tpl" id="waTplInput" value="${esc(cfg.templateName || '')}" placeholder="gym_fee_reminder" /></div>
-          </div>
-          <div class="field"><label>Permanent Access Token</label><input class="input" name="token" id="waTokenInput" type="password" value="${esc(cfg.accessToken || '')}" placeholder="EAAG..." /></div>
-
-          <div class="btn-row mt-8">
-            <button class="btn-secondary" style="flex:1" type="button" id="backRemBtn">Queue</button>
-            <button class="btn-primary" style="flex:2" type="submit">Save automation settings</button>
-          </div>
+          ` : isDirect ? `
+            <div class="card" style="padding:14px;margin-bottom:10px">
+              <div class="field">
+                <label>Phone Number ID</label>
+                <input class="input" name="phoneId" id="waPhoneIdInput" value="${esc(cfg.phoneNumberId || '')}" placeholder="1526669617197291" />
+              </div>
+              <div class="field">
+                <label>Access Token (Meta Permanent Token)</label>
+                <input class="input" name="token" id="waTokenInput" type="password" value="${esc(cfg.accessToken || '')}" placeholder="EAAG..." />
+              </div>
+              <div class="field" style="margin-bottom:10px">
+                <label>Template Name (optional)</label>
+                <input class="input" name="tpl" id="waTplInput" value="${esc(cfg.templateName || '')}" placeholder="gym_fee_reminder" />
+              </div>
+              <button class="btn-primary w-full" type="submit">Save Meta API</button>
+            </div>
+          ` : `
+            <div class="msg-preview-box" style="margin-bottom:10px">
+              <div style="font-size:11px;font-weight:700;color:var(--accent);margin-bottom:4px">FREE 1-TAP MESSAGE PREVIEW</div>
+              <div>${esc(previewMsg)}</div>
+            </div>
+            <div class="btn-row">
+              <button class="btn-primary" style="flex:1.4" type="button" id="openQueueDirectBtn">Open Reminders Queue</button>
+              <button class="btn-secondary" style="flex:1" type="submit">Save Days</button>
+            </div>
+          `}
         </form>
 
-        <div class="divider"></div>
-
-        <div class="card" style="padding:13px">
-          <div style="font-weight:700;font-size:13.5px;margin-bottom:8px">Test Connection (Real API Call)</div>
-          <div class="btn-row">
-            <input class="input" id="waTestPhone" type="tel" style="flex:1;min-width:150px" placeholder="10-digit WhatsApp no." value="${esc(s.profile.phone || '')}" />
-            <button class="btn-wa" id="waSendTestBtn" type="button">${svgIcon('wa')}<span>Send Test</span></button>
+        ${!isQueue ? `
+          <div class="card mt-8" style="padding:13px">
+            <div style="font-weight:700;font-size:13.5px;margin-bottom:7px">1. Quick Test Message</div>
+            <div class="btn-row">
+              <input class="input" id="waTestPhone" type="tel" style="flex:1;min-width:140px" placeholder="10-digit WhatsApp no." value="${esc(s.profile.phone || '')}" />
+              <button class="btn-wa" id="waSendTestBtn" type="button">${svgIcon('wa')}<span>Send Test</span></button>
+            </div>
+            <div id="waTestResult" class="c-muted" style="font-size:11.8px;margin-top:7px;min-height:14px"></div>
           </div>
-          <div id="waTestResult" class="c-muted" style="font-size:11.8px;margin-top:8px;min-height:14px"></div>
-        </div>
+        ` : ''}
 
-        <div class="card mt-8" style="padding:13px">
-          <div style="font-weight:700;font-size:13.5px;margin-bottom:4px">Sync Members to Backend Server</div>
-          <div class="c-muted" style="font-size:11.5px;margin-bottom:8px">Pushes member expiry dates so your server's 9:00 AM cron sends 7-day auto reminders even when this website is closed.</div>
-          <div class="btn-row">
-            <input class="input" id="waSyncPwd" type="password" style="flex:1;min-width:140px" placeholder="Server Owner Password" />
-            <button class="btn-secondary" id="waSyncBtn" type="button">Sync Now (${s.members.length})</button>
+        ${isServer ? `
+          <div class="card mt-8" style="padding:13px">
+            <div style="font-weight:700;font-size:13.5px;margin-bottom:4px">2. Sync Members (${s.members.length})</div>
+            <div class="c-muted" style="font-size:11.4px;margin-bottom:8px">Isse server ko sab expiry dates mil jayengi (daily 9 AM auto send).</div>
+            <div class="btn-row">
+              <input class="input" id="waSyncPwd" type="password" style="flex:1;min-width:130px" placeholder="Server Password" />
+              <button class="btn-secondary" id="waSyncBtn" type="button">Sync Now</button>
+            </div>
+            <div id="waSyncResult" class="c-muted" style="font-size:11.8px;margin-top:7px;min-height:14px"></div>
           </div>
-          <div id="waSyncResult" class="c-muted" style="font-size:11.8px;margin-top:8px;min-height:14px"></div>
-        </div>
+        ` : ''}
 
         <div class="divider"></div>
         <div class="flex-between" style="margin-bottom:8px">
-          <strong style="font-size:13.5px">API Kaise Setup Karein? (Step-by-Step)</strong>
+          <strong style="font-size:13px">Easy Guide</strong>
           <div class="flex-center" style="gap:4px">
-            <button class="chip ${guideLang === 'Hinglish' ? 'active' : ''}" id="waGuideHi" type="button" style="min-height:30px;padding:0 10px;font-size:11px">Hinglish</button>
-            <button class="chip ${guideLang === 'English' ? 'active' : ''}" id="waGuideEn" type="button" style="min-height:30px;padding:0 10px;font-size:11px">English</button>
+            <button class="chip ${guideLang === 'Hinglish' ? 'active' : ''}" id="waGuideHi" type="button" style="min-height:28px;padding:0 10px;font-size:11px">Hinglish</button>
+            <button class="chip ${guideLang === 'English' ? 'active' : ''}" id="waGuideEn" type="button" style="min-height:28px;padding:0 10px;font-size:11px">English</button>
           </div>
         </div>
-        ${activeSteps.map(([n, body]) => `
+        ${stepItems.map(([n, body]) => `
           <div class="wizard-step">
             <div class="wizard-num">${n}</div>
             <div class="wizard-body">${body}</div>
           </div>
         `).join('')}
-        <p class="c-muted" style="font-size:11px;margin:8px 0 0;line-height:1.4">
-          Note: Static GitHub Pages websites cannot run background cron jobs alone. True 24/7 zero-tap auto-sending requires deploying <code>/backend/whatsapp-server/</code> + Meta WhatsApp Business Cloud API credentials.
-        </p>
       `);
 
-      const readDraftCfg = () => ({
-        enabled: true,
-        serverProxyUrl: String(document.getElementById('waProxyUrlInput').value || '').trim(),
-        phoneNumberId: String(document.getElementById('waPhoneIdInput').value || '').trim(),
-        accessToken: String(document.getElementById('waTokenInput').value || '').trim(),
-        templateName: String(document.getElementById('waTplInput').value || '').trim()
+      const getCurrentValues = () => ({
+        serverProxyUrl: String((document.getElementById('waProxyUrlInput') || document.getElementById('waKeepProxy')).value || '').trim().replace(/\/$/, ''),
+        phoneNumberId: String((document.getElementById('waPhoneIdInput') || document.getElementById('waKeepPhoneId')).value || '').trim(),
+        accessToken: String((document.getElementById('waTokenInput') || document.getElementById('waKeepToken')).value || '').trim(),
+        templateName: String((document.getElementById('waTplInput') || document.getElementById('waKeepTpl')).value || '').trim()
       });
 
-      document.getElementById('backRemBtn').onclick = openRemindersModal;
-      document.getElementById('waGuideHi').onclick = () => openAutoWaSettingsModal('Hinglish');
-      document.getElementById('waGuideEn').onclick = () => openAutoWaSettingsModal('English');
+      const persistDraft = (modeVal = inferredMode, enabledOverride = null) => {
+        const vals = getCurrentValues();
+        const daysEl = document.querySelector('#waCfgForm input[name="days"]');
+        if (daysEl) s.profile.autoQueueDays = Math.min(30, Math.max(1, Number(daysEl.value) || 7));
+        const enEl = document.getElementById('waEnabledHidden');
+        const enabledVal = enabledOverride !== null ? enabledOverride : (enEl ? enEl.value === '1' : !!cfg.enabled);
+        s.profile.waCloud = { ...cfg, ...vals, mode: modeVal, enabled: enabledVal };
+        saveState('wa_settings');
+      };
+
+      // Switch between the 3 simple mode tabs without losing any saved input
+      document.querySelectorAll('.wa-mode-btn').forEach((btn) => {
+        btn.onclick = () => {
+          const nextMode = btn.getAttribute('data-mode');
+          persistDraft(nextMode);
+          openAutoWaSettingsModal(guideLang, nextMode);
+        };
+      });
+
+      // Simple ON/OFF toggle
+      const modalToggle = document.getElementById('waModalToggle');
+      if (modalToggle) {
+        modalToggle.onclick = () => {
+          const hidden = document.getElementById('waEnabledHidden');
+          const nextOn = hidden.value !== '1';
+          hidden.value = nextOn ? '1' : '0';
+          modalToggle.classList.toggle('on', nextOn);
+          modalToggle.setAttribute('aria-checked', nextOn ? 'true' : 'false');
+          persistDraft(inferredMode, nextOn);
+          showToast(nextOn ? 'Auto reminder ON' : 'Auto reminder OFF');
+        };
+      }
+
+      document.getElementById('waGuideHi').onclick = () => { persistDraft(inferredMode); openAutoWaSettingsModal('Hinglish', inferredMode); };
+      document.getElementById('waGuideEn').onclick = () => { persistDraft(inferredMode); openAutoWaSettingsModal('English', inferredMode); };
+
+      const qBtn = document.getElementById('openQueueDirectBtn');
+      if (qBtn) qBtn.onclick = openRemindersModal;
 
       document.getElementById('waCfgForm').onsubmit = (e) => {
         e.preventDefault();
-        const fd = new FormData(e.target);
-        s.profile.autoQueueDays = Math.min(30, Math.max(1, Number(fd.get('days')) || 7));
-        s.profile.waCloud = {
-          enabled: fd.get('enabled') === '1',
-          serverProxyUrl: String(fd.get('proxyUrl') || '').trim(),
-          phoneNumberId: String(fd.get('phoneId') || '').trim(),
-          accessToken: String(fd.get('token') || '').trim(),
-          templateName: String(fd.get('tpl') || '').trim()
-        };
-        saveState('wa_settings');
-        showToast(`Saved! ${s.profile.autoQueueDays}-day reminder configured`);
-        openAutoWaSettingsModal(guideLang);
+        persistDraft(inferredMode);
+        showToast('Saved! Settings ready.');
+        openAutoWaSettingsModal(guideLang, inferredMode);
       };
 
-      document.getElementById('waSendTestBtn').onclick = async () => {
-        const btn = document.getElementById('waSendTestBtn');
-        const out = document.getElementById('waTestResult');
-        const phone = String(document.getElementById('waTestPhone').value || '').trim();
-        const draft = readDraftCfg();
-        if (!phone) { out.className = 'c-expired'; out.textContent = 'Enter a valid 10-digit WhatsApp number.'; return; }
-        btn.disabled = true;
-        out.className = 'c-muted';
-        out.textContent = 'Sending real test message...';
-        const res = await D.sendViaWhatsAppCloudApi(draft, phone, previewMsg);
-        btn.disabled = false;
-        if (res.ok) {
-          out.className = 'c-active';
-          out.textContent = `Sent! Message ID: ${res.id || 'OK'}`;
-          showToast('Test WhatsApp message sent!');
-        } else {
-          out.className = 'c-expired';
-          out.textContent = `Failed: ${res.error}`;
-        }
-      };
-
-      document.getElementById('waSyncBtn').onclick = async () => {
-        const btn = document.getElementById('waSyncBtn');
-        const out = document.getElementById('waSyncResult');
-        const base = String(document.getElementById('waProxyUrlInput').value || '').trim().replace(/\/$/, '');
-        const password = String(document.getElementById('waSyncPwd').value || '');
-        if (!base) { out.className = 'c-expired'; out.textContent = 'Paste Backend Server URL above first.'; return; }
-        if (!password) { out.className = 'c-expired'; out.textContent = 'Enter your server OWNER_PASSWORD to sync.'; return; }
-        btn.disabled = true;
-        out.className = 'c-muted';
-        out.textContent = 'Authenticating & syncing members...';
-        try {
-          const authRes = await fetch(`${base}/api/auth/login`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ role: 'owner', password })
-          });
-          const authJson = await authRes.json().catch(() => ({}));
-          if (!authRes.ok || !authJson.token) {
+      // One-tap Check / Wake Server button for Render / Railway
+      const checkBtn = document.getElementById('waCheckServerBtn');
+      if (checkBtn) {
+        checkBtn.onclick = async () => {
+          const out = document.getElementById('waHealthOut');
+          const base = String(document.getElementById('waProxyUrlInput').value || '').trim().replace(/\/$/, '');
+          if (!base || !/^https?:\/\//i.test(base)) {
             out.className = 'c-expired';
-            out.textContent = `Login failed: ${authJson.error || 'HTTP ' + authRes.status}`;
-            btn.disabled = false;
+            out.textContent = 'Pehle valid link daalo (https://...onrender.com)';
             return;
           }
-          const syncRes = await fetch(`${base}/api/sync/members`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authJson.token}` },
-            body: JSON.stringify({ gymName: s.profile.gymName || 'GymChief', members: s.members })
-          });
-          const syncJson = await syncRes.json().catch(() => ({}));
-          if (!syncRes.ok) {
+          persistDraft('server');
+          checkBtn.disabled = true;
+          out.className = 'c-muted';
+          out.textContent = 'Checking server... (agar sleep mein ho to 30 sec lag sakta hai)';
+          const ctrl = new AbortController();
+          const timer = setTimeout(() => ctrl.abort(), 35000);
+          try {
+            const res = await fetch(`${base}/health`, { signal: ctrl.signal });
+            clearTimeout(timer);
+            const json = await res.json().catch(() => ({}));
+            if (res.ok && json.ok) {
+              if (json.whatsappConfigured) {
+                out.className = 'c-active';
+                out.textContent = 'Server ON & WhatsApp Ready! Ab Send Test dabao.';
+              } else {
+                out.className = 'c-expiring';
+                out.textContent = 'Server ON hai, par Render env mein META_PHONE_NUMBER_ID / META_ACCESS_TOKEN missing hai.';
+              }
+            } else {
+              out.className = 'c-expired';
+              out.textContent = `Server reply HTTP ${res.status}. Link check karo.`;
+            }
+          } catch (_) {
+            clearTimeout(timer);
             out.className = 'c-expired';
-            out.textContent = `Sync failed: ${syncJson.error || 'HTTP ' + syncRes.status}`;
-          } else {
-            out.className = 'c-active';
-            out.textContent = `Synced ${syncJson.count ?? s.members.length} members! Daily auto-cron ready.`;
-            showToast('Synced members to backend server!');
+            out.textContent = 'Server abhi band/sleep mein hai ya link galat hai. 30 sec baad dubara Check dabao.';
           }
-        } catch (err) {
-          out.className = 'c-expired';
-          out.textContent = `Network error: ${err?.message || 'Unable to reach server'}`;
-        }
-        btn.disabled = false;
-      };
+          checkBtn.disabled = false;
+        };
+      }
+
+      const sendBtn = document.getElementById('waSendTestBtn');
+      if (sendBtn) {
+        sendBtn.onclick = async () => {
+          const out = document.getElementById('waTestResult');
+          const phone = String(document.getElementById('waTestPhone').value || '').trim();
+          if (!phone) { out.className = 'c-expired'; out.textContent = '10-digit WhatsApp number daalo.'; return; }
+          const vals = getCurrentValues();
+          const draft = isServer
+            ? { enabled: true, serverProxyUrl: vals.serverProxyUrl, templateName: vals.templateName }
+            : { enabled: true, serverProxyUrl: '', phoneNumberId: vals.phoneNumberId, accessToken: vals.accessToken, templateName: vals.templateName };
+          persistDraft(inferredMode, true);
+          sendBtn.disabled = true;
+          out.className = 'c-muted';
+          out.textContent = 'Test message bhej rahe hain...';
+          const res = await D.sendViaWhatsAppCloudApi(draft, phone, previewMsg);
+          sendBtn.disabled = false;
+          if (res.ok) {
+            out.className = 'c-active';
+            out.textContent = `Sent! Message WhatsApp par gaya (ID: ${res.id || 'OK'})`;
+            showToast('Test WhatsApp sent!');
+          } else {
+            out.className = 'c-expired';
+            out.textContent = `${res.error}`;
+          }
+        };
+      }
+
+      const syncBtn = document.getElementById('waSyncBtn');
+      if (syncBtn) {
+        syncBtn.onclick = async () => {
+          const out = document.getElementById('waSyncResult');
+          const base = String(document.getElementById('waProxyUrlInput').value || '').trim().replace(/\/$/, '');
+          const password = String(document.getElementById('waSyncPwd').value || '');
+          if (!base) { out.className = 'c-expired'; out.textContent = 'Pehle Server Link daalo.'; return; }
+          if (!password) { out.className = 'c-expired'; out.textContent = 'Render ka OWNER_PASSWORD daalo.'; return; }
+          syncBtn.disabled = true;
+          out.className = 'c-muted';
+          out.textContent = 'Members sync ho rahe hain...';
+          try {
+            const authRes = await fetch(`${base}/api/auth/login`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ role: 'owner', password })
+            });
+            const authJson = await authRes.json().catch(() => ({}));
+            if (!authRes.ok || !authJson.token) {
+              out.className = 'c-expired';
+              out.textContent = `Password galat hai: ${authJson.error || 'HTTP ' + authRes.status}`;
+              syncBtn.disabled = false;
+              return;
+            }
+            const syncRes = await fetch(`${base}/api/sync/members`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authJson.token}` },
+              body: JSON.stringify({ gymName: s.profile.gymName || 'GymChief', members: s.members })
+            });
+            const syncJson = await syncRes.json().catch(() => ({}));
+            if (!syncRes.ok) {
+              out.className = 'c-expired';
+              out.textContent = `Sync fail: ${syncJson.error || 'HTTP ' + syncRes.status}`;
+            } else {
+              out.className = 'c-active';
+              out.textContent = `Synced ${syncJson.count ?? s.members.length} members! Daily auto reminder set.`;
+              showToast('Synced members to server!');
+            }
+          } catch (_) {
+            out.className = 'c-expired';
+            out.textContent = 'Server reach nahi hua — pehle Check Server dabao (30 sec wait).';
+          }
+          syncBtn.disabled = false;
+        };
+      }
     }
 
     function openGroupsModal() {

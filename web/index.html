@@ -11,8 +11,8 @@
   <meta name="apple-mobile-web-app-title" content="GymChief" />
   <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
-  <link rel="manifest" href="./manifest.webmanifest?v=8" />
-  <link rel="stylesheet" href="./styles.css?v=8" />
+  <link rel="manifest" href="./manifest.webmanifest?v=9" />
+  <link rel="stylesheet" href="./styles.css?v=9" />
   <style>
     .gc-layout { z-index: auto !important; }
     .drawer-backdrop { z-index: 990 !important; background: rgba(0, 0, 0, 0.62) !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
@@ -28,7 +28,7 @@
         if ('caches' in window) {
           caches.keys().then(function (keys) {
             keys.forEach(function (k) {
-              if (k !== 'gymchief-pwa-v8') caches.delete(k);
+              if (k !== 'gymchief-pwa-v9') caches.delete(k);
             });
           }).catch(function () {});
         }
@@ -98,7 +98,7 @@
       <!-- Bodybuilder Banner with uploaded photo, neon-green glow & lightweight motion graphics -->
       <div class="sb-banner">
         <div class="sb-banner-aura" aria-hidden="true"></div>
-        <img src="./bodybuilder-banner.jpg?v=8" alt="Stronger Together" class="sb-banner-img" loading="eager" decoding="async" />
+        <img src="./bodybuilder-banner.jpg?v=9" alt="Stronger Together" class="sb-banner-img" loading="eager" decoding="async" />
         <div class="sb-banner-sweep" aria-hidden="true"></div>
         <div class="sb-particles" aria-hidden="true">
           <span></span><span></span><span></span><span></span><span></span>
@@ -209,9 +209,9 @@
 
   <div class="toast hidden" id="toast"></div>
 
-  <script src="./core-perf.js?v=8"></script>
-  <script src="./data.js?v=8"></script>
-  <script src="./modals-more.js?v=8"></script>
-  <script src="./app.js?v=8"></script>
+  <script src="./core-perf.js?v=9"></script>
+  <script src="./data.js?v=9"></script>
+  <script src="./modals-more.js?v=9"></script>
+  <script src="./app.js?v=9"></script>
 </body>
 </html>

@@ -841,6 +841,35 @@ a { color: inherit; }
 
 .icon-btn { min-width: 44px; min-height: 44px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; color: var(--text); }
 
+.wa-mode-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.wa-mode-btn {
+  padding: 10px 6px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--glass-border);
+  color: var(--muted);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  text-align: center;
+  min-height: 54px;
+  justify-content: center;
+}
+.wa-mode-btn strong { font-size: 12.2px; color: var(--text); }
+.wa-mode-btn span { font-size: 10px; opacity: 0.8; }
+.wa-mode-btn.active {
+  background: rgba(140, 255, 26, 0.14);
+  border-color: var(--accent);
+  box-shadow: 0 0 14px rgba(140, 255, 26, 0.18);
+}
+.wa-mode-btn.active strong { color: var(--accent); }
+.wa-mode-btn.active span { color: var(--text); opacity: 0.9; }
+
 /* Wizard steps for WhatsApp API Setup */
 .wizard-step {
   display: flex; gap: 11px; padding: 11px 12px; border-radius: 14px;

@@ -203,29 +203,34 @@
     // Preferred: server proxy URL (keeps Meta API token strictly on the server!)
     const proxyUrl = String(waCloud?.serverProxyUrl || '').trim();
     if (proxyUrl) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 35000);
       try {
         const res = await fetch(`${proxyUrl.replace(/\/$/, '')}/api/whatsapp/send`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          signal: ctrl.signal,
           body: JSON.stringify({ to, message: textBody, templateName: waCloud?.templateName || '' })
         });
+        clearTimeout(timer);
         const json = await res.json().catch(() => ({}));
         if (!res.ok) {
           if (waBreaker) waBreaker.recordFailure();
-          return { ok: false, error: json?.error || `Server HTTP ${res.status}` };
+          return { ok: false, error: json?.error || `Server error (HTTP ${res.status})` };
         }
         if (waBreaker) waBreaker.recordSuccess();
         return { ok: true, id: json?.id || 'proxy' };
-      } catch (err) {
+      } catch (_) {
+        clearTimeout(timer);
         if (waBreaker) waBreaker.recordFailure();
-        return { ok: false, error: err?.message || 'Unable to reach proxy server' };
+        return { ok: false, error: 'Server reach nahi hua (sleep mein ya CORS issue). Pehle "Check Server" dabao ya 30 sec baad retry karo.' };
       }
     }
 
     const phoneId = String(waCloud?.phoneNumberId || '').trim();
     const token = String(waCloud?.accessToken || '').trim();
     if (!phoneId || !token) {
-      return { ok: false, error: 'Set Server Proxy URL (recommended) or Meta Phone ID & Token.' };
+      return { ok: false, error: 'Server Link ya Meta Phone ID & Token daalo.' };
     }
     const tplName = String(waCloud?.templateName || '').trim();
 

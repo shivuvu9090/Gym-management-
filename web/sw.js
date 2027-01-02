@@ -1,17 +1,17 @@
-const CACHE_NAME = 'gymchief-pwa-v8';
+const CACHE_NAME = 'gymchief-pwa-v9';
 const ASSETS = [
   './',
   './index.html',
-  './styles.css?v=8',
-  './core-perf.js?v=8',
-  './data.js?v=8',
-  './modals-more.js?v=8',
-  './app.js?v=8',
-  './manifest.webmanifest?v=8',
+  './styles.css?v=9',
+  './core-perf.js?v=9',
+  './data.js?v=9',
+  './modals-more.js?v=9',
+  './app.js?v=9',
+  './manifest.webmanifest?v=9',
   './icon-192.png',
   './icon-512.png',
   './apple-touch-icon.png',
-  './bodybuilder-banner.jpg?v=8',
+  './bodybuilder-banner.jpg?v=9',
   './GymChief_Demo_Brochure.pdf'
 ];
 
