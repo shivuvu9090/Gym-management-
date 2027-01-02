@@ -198,6 +198,7 @@
       eyeOff: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3l18 18"/><path d="M10.6 10.6a2 2 0 0 0 2.8 2.8"/><path d="M9.9 4.2A10 10 0 0 1 12 4c6.5 0 10 8 10 8a17 17 0 0 1-3.2 4.3"/><path d="M6.6 6.6C3.9 8.4 2 12 2 12s3.5 7 10 7c1.6 0 3-.3 4.3-.9"/></svg>',
       wa: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 11.5a8.4 8.4 0 0 1-12.5 7.3L3 20l1.3-5.2A8.5 8.5 0 1 1 21 11.5z"/></svg>',
       pdf: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 15h6M9 11h2"/></svg>',
+      edit: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
       chevron: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>'
     };
     return map[name] || '';
@@ -1010,13 +1011,17 @@
         <button class="btn-primary" style="flex:1" id="mdPayBtn" type="button">Record payment</button>
         <button class="btn-secondary" style="flex:1" id="mdRenewBtn" type="button">Renew plan</button>
       </div>
-      ${isOwner() ? `<button class="btn-danger w-full mt-8" id="mdDelBtn" type="button">Delete member</button>` : ''}
+      <div class="btn-row mt-8">
+        <button class="btn-secondary" style="flex:1;display:inline-flex;align-items:center;justify-content:center;gap:6px;border-color:rgba(140,255,26,0.38)" id="mdEditBtn" type="button">${svgIcon('edit')}<span>Edit member</span></button>
+        ${isOwner() ? `<button class="btn-danger" style="flex:1" id="mdDelBtn" type="button">Delete member</button>` : ''}
+      </div>
     `);
     document.getElementById('mdWaBtn').onclick = () => {
       const tpl = due > 0 ? state.templates[1] : state.templates[0];
       openWhatsApp(m.phone, fillTemplate(tpl.body, m));
     };
     document.getElementById('mdPayBtn').onclick = () => openPaymentModal(m.id);
+    document.getElementById('mdEditBtn').onclick = () => openEditMemberModal(m.id);
     document.getElementById('mdRenewBtn').onclick = () => {
       const plan = state.plans.find((p) => p.name === m.planName) || state.plans[0];
       m.expiryDate = Math.max(Date.now(), m.expiryDate) + plan.durationDays * DAY_MS;
@@ -1035,6 +1040,93 @@
       closeModal();
       render();
       showToast('Member deleted (snapshot saved)');
+    };
+  }
+
+  function toDateInputVal(ts) {
+    const d = ts ? new Date(ts) : new Date();
+    if (Number.isNaN(d.getTime())) return '';
+    const y = d.getFullYear();
+    const mo = String(d.getMonth() + 1).padStart(2, '0');
+    const da = String(d.getDate()).padStart(2, '0');
+    return `${y}-${mo}-${da}`;
+  }
+
+  function parseDateInputVal(str, fallbackTs) {
+    const parts = String(str || '').split('-').map(Number);
+    if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) return fallbackTs;
+    const d = new Date(parts[0], parts[1] - 1, parts[2], 12, 0, 0, 0);
+    return Number.isNaN(d.getTime()) ? fallbackTs : d.getTime();
+  }
+
+  function openEditMemberModal(memberId) {
+    const m = state.members.find((x) => x.id === memberId);
+    if (!m) return;
+    const hasCurrentPlan = state.plans.some((p) => p.name === m.planName);
+    const planOptions = [
+      ...(!hasCurrentPlan && m.planName ? `<option value="${esc(m.planName)}" selected>${esc(m.planName)}</option>` : []),
+      ...state.plans.map((p) => `<option value="${esc(p.name)}" ${p.name === m.planName ? 'selected' : ''}>${esc(p.name)} (${p.durationDays}d · ₹${p.price})</option>`)
+    ].join('');
+    const slots = ['Morning', 'Afternoon', 'Evening', 'Night'];
+    const slotOptions = [
+      ...(!slots.includes(m.slot) && m.slot ? `<option value="${esc(m.slot)}" selected>${esc(m.slot)}</option>` : []),
+      ...slots.map((sl) => `<option value="${sl}" ${sl === m.slot ? 'selected' : ''}>${sl}</option>`)
+    ].join('');
+    openModal(`
+      <div class="flex-between" style="margin-bottom:10px">
+        <h3 class="sheet-title" style="margin:0">Edit member</h3>
+        <span class="c-muted" style="font-size:12px">ID #${esc(m.code)}</span>
+      </div>
+      <form id="editMemberForm">
+        <div class="field"><label>Full name *</label><input class="input" name="name" required value="${esc(m.fullName)}" placeholder="e.g. Rahul Sharma" /></div>
+        <div class="field"><label>Phone number *</label><input class="input" name="phone" type="tel" required value="${esc(m.phone)}" placeholder="10-digit WhatsApp number" /></div>
+        <div class="row-2">
+          <div class="field"><label>Plan</label><select class="select" name="planName">${planOptions}</select></div>
+          <div class="field"><label>Batch</label><select class="select" name="slot">${slotOptions}</select></div>
+        </div>
+        <div class="row-2">
+          <div class="field"><label>Join date</label><input class="input" name="startDate" type="date" value="${esc(toDateInputVal(m.startDate))}" /></div>
+          <div class="field"><label>Expiry date</label><input class="input" name="expiryDate" type="date" value="${esc(toDateInputVal(m.expiryDate))}" /></div>
+        </div>
+        <div class="row-2">
+          <div class="field"><label>Total fee (₹)</label><input class="input" name="totalFee" type="number" min="0" value="${Number(m.totalFee) || 0}" /></div>
+          <div class="field"><label>Paid so far (₹)</label><input class="input" name="amountPaid" type="number" min="0" value="${Number(m.amountPaid) || 0}" /></div>
+        </div>
+        <div class="field"><label>Personal training?</label><select class="select" name="pt"><option value="0" ${!m.pt ? 'selected' : ''}>No</option><option value="1" ${m.pt ? 'selected' : ''}>Yes</option></select></div>
+        <div class="btn-row mt-12">
+          <button class="btn-secondary" style="flex:1" type="button" id="cancelEditMember">Cancel</button>
+          <button class="btn-primary" style="flex:2" type="submit">Save changes</button>
+        </div>
+      </form>
+    `);
+    document.getElementById('cancelEditMember').onclick = () => openMemberDetail(m.id);
+    document.getElementById('editMemberForm').onsubmit = (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const name = String(fd.get('name') || '').trim();
+      const phone = String(fd.get('phone') || '').trim();
+      if (!name || !phone) return;
+      const oldName = m.fullName;
+      const total = Math.max(0, Number(fd.get('totalFee')) || 0);
+      const paid = Math.min(total, Math.max(0, Number(fd.get('amountPaid')) || 0));
+      m.fullName = name;
+      m.phone = phone;
+      m.planName = String(fd.get('planName') || m.planName);
+      m.slot = String(fd.get('slot') || m.slot);
+      m.startDate = parseDateInputVal(fd.get('startDate'), m.startDate);
+      m.expiryDate = parseDateInputVal(fd.get('expiryDate'), m.expiryDate);
+      m.totalFee = total;
+      m.amountPaid = paid;
+      m.pt = fd.get('pt') === '1';
+      if (oldName !== name) {
+        state.payments.forEach((p) => {
+          if (p.memberId === m.id) p.memberName = name;
+        });
+      }
+      saveState('edit_member');
+      render();
+      openMemberDetail(m.id);
+      showToast(`${name} updated!`);
     };
   }
 
